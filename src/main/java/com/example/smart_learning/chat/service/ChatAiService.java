@@ -6,6 +6,7 @@ import com.example.smart_learning.chat.entity.ChatMessage;
 import com.example.smart_learning.chat.repository.ChatConversationRepository;
 import com.example.smart_learning.chat.repository.ChatMessageRepository;
 import com.example.smart_learning.chat.ws.ChatSessionRegistry;
+import com.example.smart_learning.common.datasource.DataSourceContextHolder;
 import com.example.smart_learning.course.entity.Course;
 import com.example.smart_learning.course.entity.Teacher;
 import com.example.smart_learning.course.repository.CourseRepository;
@@ -109,6 +110,11 @@ public class ChatAiService {
     }
 
     private void reply(Long conversationId, String question) {
+        // 异步线程没有请求上下文的 @Master 路由，聊天表也不在从库，显式走主库
+        DataSourceContextHolder.master(() -> doReply(conversationId, question));
+    }
+
+    private void doReply(Long conversationId, String question) {
         ChatConversation conversation = conversationRepository.findById(conversationId).orElse(null);
         if (conversation == null
                 || !ChatConversation.KIND_SERVICE.equals(conversation.getKind())

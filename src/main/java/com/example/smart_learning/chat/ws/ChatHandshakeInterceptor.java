@@ -1,6 +1,7 @@
 package com.example.smart_learning.chat.ws;
 
 import com.example.smart_learning.chat.service.ChatWsTicketService;
+import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.security.JwtService;
 import com.example.smart_learning.user.entity.SysUser;
 import com.example.smart_learning.user.repository.SysUserRepository;
@@ -20,6 +21,7 @@ import java.util.Map;
  * 2. 兼容直接用 access token（方便调试，但正式环境建议只用 ticket）。
  */
 @Component
+@Master
 public class ChatHandshakeInterceptor implements HandshakeInterceptor {
 
     private final ChatWsTicketService ticketService;

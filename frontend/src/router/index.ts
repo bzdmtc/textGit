@@ -211,7 +211,15 @@ router.beforeEach(async (to) => {
   const store = useAuthStore()
   if (to.meta.public) {
     if (store.isLoggedIn && to.path === '/login') {
-      return '/admin/dashboard'
+      if (!store.me) {
+        try {
+          await store.fetchMe()
+        } catch {
+          store.clearSession()
+          return true
+        }
+      }
+      return store.adminHomePath
     }
     return true
   }

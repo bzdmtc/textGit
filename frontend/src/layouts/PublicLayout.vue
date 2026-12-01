@@ -57,7 +57,7 @@ async function logout() {
             <router-link to="/user?tab=orders" class="admin-link">我的中心</router-link>
             <router-link
               v-if="hasAdminMenu"
-              :to="store.hasPriv('admin', 'access') ? '/admin/dashboard' : '/admin/courses'"
+              :to="store.adminHomePath"
               class="admin-link"
             >后台管理</router-link>
             <el-button text @click="logout">退出</el-button>
