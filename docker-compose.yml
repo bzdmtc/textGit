@@ -1,7 +1,16 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: smart-learning-redis
+    ports:
+      - "6380:6379"
+    command: ["redis-server", "--requirepass", "pass4Redis"]
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:4.1.0
     container_name: smart-learning-kafka
+    restart: unless-stopped
     ports:
       - "9092:9092"
     environment:

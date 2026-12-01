@@ -7,10 +7,38 @@ const baseURL = '/api/v1'
 export const ACCESS_TOKEN_KEY = 'smart_learning_access_token'
 export const REFRESH_TOKEN_KEY = 'smart_learning_refresh_token'
 
+// 每个标签页独立保存登录态：新窗口/新标签页默认是未登录，
+// 同一个标签页刷新仍然保持登录。这样演示管理员/老师/学生互不覆盖。
+export function readToken(key: string): string {
+  const current = window.sessionStorage.getItem(key)
+  if (current) {
+    return current
+  }
+  const legacy = window.localStorage.getItem(key)
+  if (legacy) {
+    window.sessionStorage.setItem(key, legacy)
+    window.localStorage.removeItem(key)
+    return legacy
+  }
+  return ''
+}
+
+export function writeToken(key: string, value: string) {
+  window.sessionStorage.setItem(key, value)
+  window.localStorage.removeItem(key)
+}
+
+export function clearTokens() {
+  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+  window.sessionStorage.removeItem(REFRESH_TOKEN_KEY)
+  window.localStorage.removeItem(ACCESS_TOKEN_KEY)
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY)
+}
+
 const http = axios.create({ baseURL, timeout: 15000 })
 
 http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = localStorage.getItem(ACCESS_TOKEN_KEY)
+  const token = readToken(ACCESS_TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -20,20 +48,19 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 let refreshing: Promise<string | null> | null = null
 
 async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
+  const refreshToken = readToken(REFRESH_TOKEN_KEY)
   if (!refreshToken) return null
   if (!refreshing) {
     refreshing = axios
       .post<ApiResponse<TokenResponse>>(`${baseURL}/auth/refresh`, { refreshToken })
       .then((response) => {
         const data = response.data.data
-        localStorage.setItem(ACCESS_TOKEN_KEY, data.accessToken)
-        localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken)
+        writeToken(ACCESS_TOKEN_KEY, data.accessToken)
+        writeToken(REFRESH_TOKEN_KEY, data.refreshToken)
         return data.accessToken
       })
       .catch(() => {
-        localStorage.removeItem(ACCESS_TOKEN_KEY)
-        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        clearTokens()
         return null
       })
       .finally(() => {

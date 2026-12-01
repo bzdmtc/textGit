@@ -16,13 +16,17 @@ public class EmailCodeSender {
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final boolean mailEnabled;
     private final boolean devMode;
+    /** QQ 等邮箱要求发件人与 SMTP 登录账号完全一致。 */
+    private final String fromAddress;
 
     public EmailCodeSender(ObjectProvider<JavaMailSender> mailSenderProvider,
                            @Value("${app.mail.enabled:false}") boolean mailEnabled,
-                           @Value("${app.auth.dev-mode:true}") boolean devMode) {
+                           @Value("${app.auth.dev-mode:true}") boolean devMode,
+                           @Value("${spring.mail.username:}") String fromAddress) {
         this.mailSenderProvider = mailSenderProvider;
         this.mailEnabled = mailEnabled;
         this.devMode = devMode;
+        this.fromAddress = fromAddress;
     }
 
     public void send(String email, String code) {
@@ -32,9 +36,12 @@ public class EmailCodeSender {
             return;
         }
         SimpleMailMessage message = new SimpleMailMessage();
+        if (fromAddress != null && !fromAddress.isBlank()) {
+            message.setFrom(fromAddress);
+        }
         message.setTo(email);
-        message.setSubject("智学考研登录验证码");
-        message.setText("你的登录验证码是：" + code + "，5 分钟内有效。若非本人操作请忽略。");
+        message.setSubject("智学考研验证码");
+        message.setText("你的验证码是：" + code + "，5 分钟内有效。若非本人操作请忽略。");
         sender.send(message);
     }
 

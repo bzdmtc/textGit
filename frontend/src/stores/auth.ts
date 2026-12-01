@@ -1,12 +1,12 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
-import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/api/http'
+import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, clearTokens, readToken, writeToken } from '@/api/http'
 import type { MeResponse, TokenResponse } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
-  const accessToken = ref(localStorage.getItem(ACCESS_TOKEN_KEY) || '')
-  const refreshToken = ref(localStorage.getItem(REFRESH_TOKEN_KEY) || '')
+  const accessToken = ref(readToken(ACCESS_TOKEN_KEY))
+  const refreshToken = ref(readToken(REFRESH_TOKEN_KEY))
   const me = ref<MeResponse | null>(null)
   const loading = ref(false)
 
@@ -23,16 +23,15 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = data.accessToken
     refreshToken.value = data.refreshToken
     me.value = data.me
-    localStorage.setItem(ACCESS_TOKEN_KEY, data.accessToken)
-    localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken)
+    writeToken(ACCESS_TOKEN_KEY, data.accessToken)
+    writeToken(REFRESH_TOKEN_KEY, data.refreshToken)
   }
 
   function clearSession() {
     accessToken.value = ''
     refreshToken.value = ''
     me.value = null
-    localStorage.removeItem(ACCESS_TOKEN_KEY)
-    localStorage.removeItem(REFRESH_TOKEN_KEY)
+    clearTokens()
   }
 
   async function fetchMe() {
@@ -48,21 +47,6 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await authApi.login({
         account,
         password,
-        captchaId: captcha?.id,
-        captchaCode: captcha?.code,
-      })
-      setSession(response.data.data)
-    } finally {
-      loading.value = false
-    }
-  }
-
-  async function loginBySms(phone: string, code: string, captcha?: { id: string; code: string }) {
-    loading.value = true
-    try {
-      const response = await authApi.loginBySms({
-        phone,
-        code,
         captchaId: captcha?.id,
         captchaCode: captcha?.code,
       })
@@ -126,7 +110,6 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession,
     fetchMe,
     loginByAccount,
-    loginBySms,
     loginByEmail,
     register,
     logout,

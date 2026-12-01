@@ -83,7 +83,8 @@ public class ContentPublicService {
                 .toList();
     }
 
-    @ReadOnly
+    /** 资料由后台即时维护，读主库避免从库未同步时新资料不可见。 */
+    @Master
     @Transactional(readOnly = true)
     public List<MaterialDto> materials(String subject) {
         return materialRepository.search(null, subject, "ACTIVE", null,

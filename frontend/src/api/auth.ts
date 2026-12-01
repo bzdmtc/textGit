@@ -8,13 +8,6 @@ export interface LoginPayload {
   captchaCode?: string
 }
 
-export interface SmsLoginPayload {
-  phone: string
-  code: string
-  captchaId?: string
-  captchaCode?: string
-}
-
 export interface EmailLoginPayload {
   email: string
   code: string
@@ -48,9 +41,6 @@ export const authApi = {
   },
   sendSmsCode(phone: string) {
     return http.post<ApiResponse<CodeSentResponse>>('/auth/sms/code', { phone })
-  },
-  loginBySms(payload: SmsLoginPayload) {
-    return http.post<ApiResponse<TokenResponse>>('/auth/sms/login', payload)
   },
   sendEmailCode(email: string) {
     return http.post<ApiResponse<CodeSentResponse>>('/auth/email/code', { email })

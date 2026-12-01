@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { publicApi } from '@/api/public'
 import type { Material } from '@/types'
+
+const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md'])
 
 const materials = ref<Material[]>([])
 const subject = ref('')
@@ -23,6 +26,60 @@ function sizeText(size: number) {
   if (size > 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
   if (size > 1024) return `${(size / 1024).toFixed(0)} KB`
   return `${size} B`
+}
+
+function extensionOf(url: string) {
+  const clean = url.split(/[?#]/)[0]
+  const dot = clean.lastIndexOf('.')
+  return dot >= 0 ? clean.slice(dot + 1).toLowerCase() : ''
+}
+
+function safeFileName(name: string) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').trim() || '资料'
+}
+
+function triggerNativeDownload(material: Material, extension: string) {
+  const link = document.createElement('a')
+  link.href = material.fileUrl
+  link.download = extension ? `${safeFileName(material.title)}.${extension}` : safeFileName(material.title)
+  link.target = '_blank'
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
+async function download(material: Material) {
+  const extension = extensionOf(material.fileUrl)
+
+  // 非文本文件交给浏览器流式下载（支持 Range/断点续传，不占前端内存）
+  if (!TEXT_EXTENSIONS.has(extension)) {
+    triggerNativeDownload(material, extension)
+    return
+  }
+
+  try {
+    const response = await fetch(material.fileUrl)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // 文本文件补 UTF-8 BOM，避免 Windows 记事本按 GBK 打开显示乱码
+    const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+    const blob = new Blob(hasBom ? [bytes] : [new Uint8Array([0xef, 0xbb, 0xbf]), bytes], {
+      type: 'text/plain;charset=utf-8',
+    })
+
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = `${safeFileName(material.title)}.${extension}`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch {
+    ElMessage.warning('文件读取失败，已改为浏览器直接下载')
+    triggerNativeDownload(material, extension)
+  }
 }
 
 onMounted(load)
@@ -53,9 +110,7 @@ onMounted(load)
             <span>{{ material.downloadCount }} 次下载</span>
           </div>
         </div>
-        <a :href="material.fileUrl" target="_blank" rel="noopener">
-          <el-button type="primary" plain>下载</el-button>
-        </a>
+        <el-button type="primary" plain @click="download(material)">下载</el-button>
       </div>
     </div>
     <el-empty v-if="!loading && materials.length === 0" description="暂无资料" />

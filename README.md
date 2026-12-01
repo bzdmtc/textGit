@@ -1,6 +1,6 @@
 # 智学考研 · 基础版
 
-仿新东方考研的全栈项目。当前交付 **模块 1：系统底座**、**模块 2：课程与内容**、**模块 3：交易**、**模块 4：秒杀**、**模块 5：学习**、**模块 6：题库与考试** 和 **模块 7：院校与看板**，后续按「打磨交付 → 实时聊天」逐个实现。
+仿新东方考研的全栈项目。当前已交付 **模块 1–7**（系统底座、课程与内容、交易、秒杀、学习、题库与考试、院校与看板）与**实时聊天**，后续按「打磨交付」推进。
 
 ## 当前已实现
 
@@ -8,8 +8,8 @@
 - SQL Server 主从双数据源读写分离（`smart_learning` / `smart_learning_read`）
 - 禅道式权限分组：用户、分组、权限点、分组授权、用户分组、审计日志全部落库；分组列表按「ID/分组名称/分组描述/用户列表/操作」展示，可查看组内用户
 - 用户职位（`position`）：职位字典绑定默认权限分组；新增/编辑用户选择职位后自动带出对应分组，可手动调整，最终权限仍由分组并集决定
-- 账号密码 + 手机号验证码 + 邮箱验证码三种登录；手机号/邮箱验证码注册（可设密码，注册后自动登录）
-- 登录防护：账号密码/手机号/邮箱登录均需图形验证码（注册不需要）；同一账号连续失败逐级冷却（第 3 次起 10s / 20s / 40s，最长 60s），不锁定账号；登录/发码/注册均有 IP 级限流
+- 账号密码 + 邮箱验证码两种登录；手机号/邮箱验证码注册（可设密码，注册后自动登录）
+- 登录防护：账号密码/邮箱登录均需图形验证码（注册不需要）；同一账号连续失败逐级冷却（第 3 次起 10s / 20s / 40s，最长 60s），不锁定账号；登录/发码/注册均有 IP 级限流
 - JWT access token + 数据库持久化 refresh token（轮换、吊销）
 - 权限驱动菜单、路由守卫、按钮权限指令
 - **课程与内容模块**：
@@ -50,7 +50,7 @@
   - 用户管理完善：状态/职位筛选、注册与最近登录、活跃数据（订单/消费/选课/刷题/错题）
   - 审计日志完善：目标类型、动作关键词、操作人、日期范围检索
 - 后台页面：数据看板、权限分组、用户管理、审计日志、课程/讲师/文章/资料/Banner、订单、退款、优惠券、秒杀、评价审核、题库、试卷、院校库
-- Flyway 迁移与种子数据（V1–V21）
+- Flyway 迁移与种子数据（V1–V22）
 
 ## 技术栈
 
@@ -65,8 +65,8 @@
 - JDK 17
 - Node.js 22+
 - SQL Server 2025（本机实例 `localhost:1433`）
-- Redis 7+（默认 `127.0.0.1:6379`；密码通过本地配置或环境变量提供，不提交到仓库）
-- 可选：Kafka 4.x（`docker compose up -d kafka`）
+- Redis 7+（`docker compose up -d redis`，映射本机 `6380`；开发默认密码 `pass4Redis`，生产环境请用环境变量覆盖）
+- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单必需）
 
 ## 本地私有配置
 
@@ -116,7 +116,7 @@ sqlcmd -S localhost -E -C -i scripts/init-databases.sql \
   -v MASTER_PASSWORD="<MASTER_DB_PASSWORD>" READ_PASSWORD="<READ_DB_PASSWORD>"
 ```
 
-首次启动时 Flyway 只对主库执行迁移（当前 V1–V13）。开发环境可把主库备份还原到从库：
+首次启动时 Flyway 只对主库执行迁移（当前 V1–V22）。开发环境可把主库备份还原到从库：
 
 ```bash
 sqlcmd -S localhost -E -C -Q "BACKUP DATABASE smart_learning TO DISK=N'C:\temp\smart_learning.bak' WITH INIT"
@@ -127,11 +127,13 @@ sqlcmd -S localhost -E -C -Q "RESTORE DATABASE smart_learning_read FROM DISK=N'C
 
 ## 启动
 
-秒杀需要 Kafka；首次使用先启动中间件：
+秒杀需要 Redis 与 Kafka；首次使用先启动中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
 
 ```bash
-docker compose up -d kafka
+docker compose up -d
 ```
+
+Redis 映射到本机 `6380`（与 6379 上的其他 Redis 实例隔离），密码为 `pass4Redis`。
 
 后端：
 
@@ -152,6 +154,34 @@ npm run dev
 - Swagger：http://localhost:8080/swagger-ui/index.html
 - 健康检查：http://localhost:8080/actuator/health
 
+## 实时聊天
+
+- 学生登录后，首页右下角「在线咨询」可以找授课老师，或使用「智能客服」。
+- 老师登录后进入「会话工作台」`/admin/chats` 接待学生。
+- 智能客服调用 OpenAI 兼容 API，把课程/老师等数据库信息拼进提示词回答，暂不做 RAG。
+- 在线状态、消息收发、未读、历史消息均已落库；实现说明见 `docs/实时聊天说明.md`。
+
+### 多账号演示
+
+登录页底部有「在新窗口登录其他账号」。登录态按标签页隔离（sessionStorage）：
+
+- 同一个标签页刷新仍保持登录；
+- 新窗口/新标签页默认未登录，可以分别登录 `admin`、`teacher`、`student` 演示三种角色，互不覆盖。
+
+### 智能客服配置
+
+在 `application-local.yml` 中配置（该文件已被 git 忽略）：
+
+```yaml
+app:
+  ai:
+    base-url: https://api.deepseek.com
+    api-key: ${LLM_API_KEY:}
+    model: deepseek-chat
+```
+
+也可以直接设置环境变量 `LLM_API_KEY`。未配置 Key 时，智能客服会返回提示，不会编造答案。
+
 ## 演示账号
 
 | 账号 | 密码 | 分组 | 说明 |
@@ -161,7 +191,9 @@ npm run dev
 | student | Student@123 | STUDENT | 学员，SELF 数据范围 |
 | teacher2 | Teacher@123 | TEACHER + STUDENT | 演示多分组权限并集 |
 
-手机号登录演示：`13800000000`；邮箱登录演示：`student@example.com`。
+学生端的「客服」是智能问答客服，不需要登录客服账号；`service` 账号仅保留给后台内部使用。
+
+邮箱登录演示：`student@example.com`。
 开发环境（`app.auth.dev-mode=true`）验证码会输出到后端日志。
 
 ## 交易演示流程
@@ -254,8 +286,7 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 |---|---|---|
 | GET | `/api/v1/auth/captcha` | 获取图形验证码（Base64 图片，2 分钟有效） |
 | POST | `/api/v1/auth/login` | 账号密码登录（需图形验证码） |
-| POST | `/api/v1/auth/sms/code` | 发送短信验证码（模拟） |
-| POST | `/api/v1/auth/sms/login` | 手机号验证码登录（需已注册 + 图形验证码） |
+| POST | `/api/v1/auth/sms/code` | 发送短信验证码（模拟，用于手机号注册） |
 | POST | `/api/v1/auth/email/code` | 发送邮箱验证码 |
 | POST | `/api/v1/auth/email/login` | 邮箱验证码登录（需已注册 + 图形验证码） |
 | POST | `/api/v1/auth/register` | 手机号/邮箱验证码注册，注册后自动登录 |
@@ -328,8 +359,11 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 - 学习设计：[docs/learn.md](docs/learn.md)
 - 题库考试设计：[docs/practice.md](docs/practice.md)
 - 院校与看板设计：[docs/university-stats.md](docs/university-stats.md)
+- 实时聊天：[docs/实时聊天说明.md](docs/实时聊天说明.md)
+- 组员拉取与运行（含跨电脑差异）：[docs/组员拉取与运行说明.md](docs/组员拉取与运行说明.md)
+- 后续优化与功能规划：[docs/后续优化与功能规划.md](docs/后续优化与功能规划.md)
 - 2026-11-25 会话记录：[docs/chat-history-2026-11-25.md](docs/chat-history-2026-11-25.md)
 
 ## 后续模块
 
-实时聊天（WebSocket/STOMP）、Elasticsearch 搜索等，按模块逐个交付，见 `docs/project-structure.md` 末尾规划。
+Elasticsearch 搜索等，按模块逐个交付，见 `docs/project-structure.md` 末尾规划。
