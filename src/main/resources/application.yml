@@ -50,6 +50,8 @@ app:
     timeout-seconds: ${LLM_TIMEOUT_SECONDS:30}
     max-tokens: ${LLM_MAX_TOKENS:800}
     temperature: ${LLM_TEMPERATURE:0.3}
+  chat:
+    redis-pubsub-enabled: ${CHAT_REDIS_PUBSUB_ENABLED:false}
   datasource:
     master:
       url: jdbc:sqlserver://localhost:1433;databaseName=smart_learning;encrypt=true;trustServerCertificate=true

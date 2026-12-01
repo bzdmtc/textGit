@@ -56,15 +56,16 @@ public class ChatSessionRegistry {
     }
 
     public void sendToUser(Long userId, Object payload) {
-        Set<WebSocketSession> set = sessions.get(userId);
-        if (set == null || set.isEmpty()) {
-            return;
-        }
-        String json;
         try {
-            json = objectMapper.writeValueAsString(payload);
+            sendJsonToUser(userId, objectMapper.writeValueAsString(payload));
         } catch (Exception ex) {
             log.warn("Cannot serialize chat payload: {}", ex.getMessage());
+        }
+    }
+
+    public void sendJsonToUser(Long userId, String json) {
+        Set<WebSocketSession> set = sessions.get(userId);
+        if (set == null || set.isEmpty()) {
             return;
         }
         for (WebSocketSession session : set) {
@@ -73,13 +74,14 @@ public class ChatSessionRegistry {
     }
 
     public void broadcast(Object payload) {
-        String json;
         try {
-            json = objectMapper.writeValueAsString(payload);
+            broadcastJson(objectMapper.writeValueAsString(payload));
         } catch (Exception ex) {
             log.warn("Cannot serialize chat payload: {}", ex.getMessage());
-            return;
         }
+    }
+
+    public void broadcastJson(String json) {
         sessions.values().forEach(set -> set.forEach(session -> sendText(session, json)));
     }
 

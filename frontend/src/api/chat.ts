@@ -45,6 +45,35 @@ export interface WsTicket {
   expiresIn: number
 }
 
+export interface AiSettings {
+  provider: string
+  baseUrl: string
+  model: string
+  keyMask: string
+  hasKey: boolean
+  temperature: number
+  maxTokens: number
+  enabled: boolean
+  source: string
+}
+
+export interface AiSettingsPayload {
+  provider: string
+  baseUrl: string
+  model: string
+  apiKey?: string
+  temperature: number
+  maxTokens: number
+  enabled: boolean
+}
+
+export interface AiTestResult {
+  ok: boolean
+  message: string
+  latencyMs: number
+  reply: string
+}
+
 export const chatApi = {
   contacts(kind: 'TEACHER' | 'SERVICE') {
     return http.get<ApiResponse<ChatContact[]>>('/chat/contacts', { params: { kind } })
@@ -84,5 +113,14 @@ export const chatApi = {
   },
   close(conversationId: number) {
     return http.post<ApiResponse<void>>(`/admin/chat/conversations/${conversationId}/close`)
+  },
+  aiSettings() {
+    return http.get<ApiResponse<AiSettings>>('/admin/chat/ai-settings')
+  },
+  saveAiSettings(payload: AiSettingsPayload) {
+    return http.put<ApiResponse<AiSettings>>('/admin/chat/ai-settings', payload)
+  },
+  testAiSettings(payload: AiSettingsPayload) {
+    return http.post<ApiResponse<AiTestResult>>('/admin/chat/ai-settings/test', payload)
   },
 }

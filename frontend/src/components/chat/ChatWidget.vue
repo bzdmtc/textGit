@@ -42,6 +42,16 @@ watch(
   () => void scrollToBottom(),
 )
 
+watch(
+  () => chat.activeDraft.length,
+  () => void scrollToBottom(),
+)
+
+function quickAsk(question: string) {
+  input.value = question
+  void send()
+}
+
 async function scrollToBottom() {
   await nextTick()
   if (listRef.value) {
@@ -207,6 +217,7 @@ function formatTime(value?: string | null) {
               {{ active.peerTitle || (active.kind === 'SERVICE' ? '智能客服' : '授课老师') }}
               · {{ peerOnline ? '在线' : '离线' }}
               <span v-if="chat.activeTyping" class="typing">正在输入…</span>
+              <span v-if="chat.aiTyping === active.id" class="typing">智能客服正在生成…</span>
             </div>
           </div>
         </div>
@@ -226,10 +237,26 @@ function formatTime(value?: string | null) {
               </div>
             </div>
           </div>
-          <div v-if="!chat.activeMessages.length" class="empty-chat">
-            {{ peerOnline ? '对方在线，发条消息开始咨询吧' : '对方当前离线，消息会先保存，上线后可查看' }}
+          <div v-if="!chat.activeMessages.length && !chat.activeDraft" class="empty-chat">
+            {{ active.kind === 'SERVICE'
+              ? '智能客服在线，可以直接问课程、价格、报名、资料等问题'
+              : peerOnline ? '对方在线，发条消息开始咨询吧' : '对方当前离线，消息会先保存，上线后可查看' }}
+          </div>
+          <div v-if="chat.activeDraft" class="message-row">
+            <div class="bubble streaming">
+              <div class="bubble-content">{{ chat.activeDraft }}</div>
+              <div class="bubble-meta">智能客服正在输入…</div>
+            </div>
           </div>
         </div>
+
+        <div v-if="active.kind === 'SERVICE'" class="quick-ask">
+          <button @click="quickAsk('你们有哪些课程？价格是多少？')">课程价格</button>
+          <button @click="quickAsk('怎么报名？支付方式有哪些？')">如何报名</button>
+          <button @click="quickAsk('退款规则是什么？')">退款规则</button>
+          <button @click="quickAsk('资料在哪里下载？')">资料下载</button>
+        </div>
+        <div v-if="active.kind === 'SERVICE'" class="ai-note">AI 回答仅供参考，具体以页面为准</div>
 
         <div class="chat-input">
           <el-input
@@ -435,6 +462,34 @@ function formatTime(value?: string | null) {
   font-size: 12px;
   margin-top: 40px;
   line-height: 1.8;
+}
+.bubble.streaming {
+  background: #fff7f7;
+  border: 1px dashed #f3b4b4;
+}
+.quick-ask {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 0;
+  flex-wrap: wrap;
+}
+.quick-ask button {
+  border: 1px solid #f0d0d0;
+  background: #fff7f7;
+  color: #b42318;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.quick-ask button:hover {
+  border-color: #e60012;
+}
+.ai-note {
+  padding: 4px 12px 0;
+  font-size: 10px;
+  color: #a8abb2;
+  text-align: center;
 }
 .chat-input {
   border-top: 1px solid #f0f2f5;

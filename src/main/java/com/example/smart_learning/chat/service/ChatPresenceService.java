@@ -1,5 +1,6 @@
 package com.example.smart_learning.chat.service;
 
+import com.example.smart_learning.chat.ws.ChatEventBus;
 import com.example.smart_learning.chat.ws.ChatSessionRegistry;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,14 @@ public class ChatPresenceService {
 
     private final StringRedisTemplate redis;
     private final ChatSessionRegistry registry;
+    private final ChatEventBus eventBus;
 
-    public ChatPresenceService(StringRedisTemplate redis, ChatSessionRegistry registry) {
+    public ChatPresenceService(StringRedisTemplate redis,
+                               ChatSessionRegistry registry,
+                               ChatEventBus eventBus) {
         this.redis = redis;
         this.registry = registry;
+        this.eventBus = eventBus;
     }
 
     public boolean isOnline(Long userId) {
@@ -31,24 +36,31 @@ public class ChatPresenceService {
     }
 
     public void connected(Long userId) {
-        redis.opsForValue().set(ONLINE_KEY + userId, "1", ONLINE_TTL);
+        Long count = redis.opsForValue().increment(ONLINE_KEY + userId);
+        if (count != null && count <= 1) {
+            redis.expire(ONLINE_KEY + userId, ONLINE_TTL);
+        }
         broadcast(userId, true);
     }
 
     public void heartbeat(Long userId) {
-        redis.opsForValue().set(ONLINE_KEY + userId, "1", ONLINE_TTL);
+        if (Boolean.TRUE.equals(redis.hasKey(ONLINE_KEY + userId))) {
+            redis.expire(ONLINE_KEY + userId, ONLINE_TTL);
+        } else {
+            redis.opsForValue().set(ONLINE_KEY + userId, "1", ONLINE_TTL);
+        }
     }
 
     public void disconnected(Long userId) {
-        if (registry.localConnectionCount(userId) > 0) {
-            return;
+        Long remaining = redis.opsForValue().decrement(ONLINE_KEY + userId);
+        if (remaining == null || remaining <= 0) {
+            redis.delete(ONLINE_KEY + userId);
+            broadcast(userId, false);
         }
-        redis.delete(ONLINE_KEY + userId);
-        broadcast(userId, false);
     }
 
     private void broadcast(Long userId, boolean online) {
-        registry.broadcast(Map.of(
+        eventBus.broadcast(Map.of(
                 "type", "PRESENCE",
                 "userId", userId,
                 "online", online));

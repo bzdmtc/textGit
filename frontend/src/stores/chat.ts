@@ -13,6 +13,8 @@ export const useChatStore = defineStore('chat', () => {
   const activeId = ref<number | null>(null)
   const connected = ref(false)
   const typingPeerId = ref<number | null>(null)
+  const aiTyping = ref<number | null>(null)
+  const aiDrafts = reactive<Record<number, string>>({})
 
   let socket: WebSocket | null = null
   let reconnectTimer: number | undefined
@@ -25,6 +27,7 @@ export const useChatStore = defineStore('chat', () => {
     () => conversations.value.find((item) => item.id === activeId.value) || null,
   )
   const activeMessages = computed(() => (activeId.value ? messages[activeId.value] || [] : []))
+  const activeDraft = computed(() => (activeId.value ? aiDrafts[activeId.value] || '' : ''))
   const unreadTotal = computed(() =>
     conversations.value.reduce((sum, item) => sum + (item.unread || 0), 0),
   )
@@ -195,6 +198,12 @@ export const useChatStore = defineStore('chat', () => {
       } else if (typingPeerId.value === userId) {
         typingPeerId.value = null
       }
+    } else if (type === 'AI_TYPING') {
+      const conversationId = Number(data.conversationId)
+      aiTyping.value = Boolean(data.typing) ? conversationId : null
+    } else if (type === 'AI_DELTA') {
+      const conversationId = Number(data.conversationId)
+      aiDrafts[conversationId] = (aiDrafts[conversationId] || '') + String(data.delta || '')
     } else if (type === 'CONVERSATION_CLOSED') {
       const conversation = conversations.value.find((item) => item.id === Number(data.conversationId))
       if (conversation) {
@@ -213,6 +222,10 @@ export const useChatStore = defineStore('chat', () => {
     }
     list.push(message)
     list.sort((a, b) => a.seq - b.seq)
+    delete aiDrafts[message.conversationId]
+    if (aiTyping.value === message.conversationId) {
+      aiTyping.value = null
+    }
 
     const conversation = conversations.value.find((item) => item.id === message.conversationId)
     if (conversation) {
@@ -375,9 +388,11 @@ export const useChatStore = defineStore('chat', () => {
     conversations.value = []
     Object.keys(messages).forEach((key) => delete messages[Number(key)])
     Object.keys(online).forEach((key) => delete online[Number(key)])
+    Object.keys(aiDrafts).forEach((key) => delete aiDrafts[Number(key)])
     activeId.value = null
     connected.value = false
     typingPeerId.value = null
+    aiTyping.value = null
     initialized = false
     initPromise = null
   }
@@ -394,7 +409,9 @@ export const useChatStore = defineStore('chat', () => {
     connected,
     activeConversation,
     activeMessages,
+    activeDraft,
     activeTyping,
+    aiTyping,
     unreadTotal,
     onlineOf,
     init,

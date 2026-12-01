@@ -5,7 +5,7 @@ import com.example.smart_learning.chat.entity.ChatConversation;
 import com.example.smart_learning.chat.entity.ChatMessage;
 import com.example.smart_learning.chat.repository.ChatConversationRepository;
 import com.example.smart_learning.chat.repository.ChatMessageRepository;
-import com.example.smart_learning.chat.ws.ChatSessionRegistry;
+import com.example.smart_learning.chat.ws.ChatEventBus;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
@@ -39,7 +39,7 @@ public class ChatService {
     private final SysUserRepository userRepository;
     private final TeacherRepository teacherRepository;
     private final ChatPresenceService presenceService;
-    private final ChatSessionRegistry registry;
+    private final ChatEventBus eventBus;
     private final ChatAiService chatAiService;
 
     public ChatService(ChatConversationRepository conversationRepository,
@@ -47,14 +47,14 @@ public class ChatService {
                        SysUserRepository userRepository,
                        TeacherRepository teacherRepository,
                        ChatPresenceService presenceService,
-                       ChatSessionRegistry registry,
+                       ChatEventBus eventBus,
                        ChatAiService chatAiService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.presenceService = presenceService;
-        this.registry = registry;
+        this.eventBus = eventBus;
         this.chatAiService = chatAiService;
     }
 
@@ -215,8 +215,8 @@ public class ChatService {
         ChatDtos.Message dto = toMessage(message);
         Map<String, Object> event = Map.of("type", "MESSAGE", "message", dto);
         afterCommit(() -> {
-            registry.sendToUser(conversation.getStudentId(), event);
-            registry.sendToUser(conversation.getPeerUserId(), event);
+            eventBus.sendToUser(conversation.getStudentId(), event);
+            eventBus.sendToUser(conversation.getPeerUserId(), event);
             if (ChatConversation.KIND_SERVICE.equals(conversation.getKind())
                     && userId.equals(conversation.getStudentId())) {
                 chatAiService.replyAsync(conversation.getId(), content);
@@ -235,7 +235,7 @@ public class ChatService {
             conversation.setPeerUnread(0);
         }
         conversationRepository.save(conversation);
-        afterCommit(() -> registry.sendToUser(conversation.getPeerUserId(), Map.of(
+        afterCommit(() -> eventBus.sendToUser(conversation.getPeerUserId(), Map.of(
                 "type", "READ", "conversationId", conversationId, "userId", userId)));
     }
 
@@ -250,8 +250,8 @@ public class ChatService {
         Map<String, Object> event = Map.of(
                 "type", "CONVERSATION_CLOSED", "conversationId", conversationId);
         afterCommit(() -> {
-            registry.sendToUser(conversation.getStudentId(), event);
-            registry.sendToUser(conversation.getPeerUserId(), event);
+            eventBus.sendToUser(conversation.getStudentId(), event);
+            eventBus.sendToUser(conversation.getPeerUserId(), event);
         });
     }
 
