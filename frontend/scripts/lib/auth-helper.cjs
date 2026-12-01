@@ -11,10 +11,22 @@ function redisPassword() {
   try {
     const file = path.join(__dirname, '..', '..', '..', 'application-local.yml')
     const yml = fs.readFileSync(file, 'utf8')
-    const match = yml.match(/redis:\s*\r?\n\s*password:\s*["']?([^"'\r\n]+)/)
+    const match = yml.match(/redis:\s*\r?\n(?:[ \t]+[^\r\n]*\r?\n)*?[ \t]+password:\s*["']?([^"'\r\n]+)/)
     return match ? match[1].trim() : ''
   } catch {
     return ''
+  }
+}
+
+function redisPort() {
+  if (process.env.REDIS_PORT) return Number(process.env.REDIS_PORT)
+  try {
+    const file = path.join(__dirname, '..', '..', '..', 'application-local.yml')
+    const yml = fs.readFileSync(file, 'utf8')
+    const match = yml.match(/redis:\s*\r?\n(?:\s*#[^\r\n]*\r?\n\s*)?\s*port:\s*["']?(\d+)/)
+    return match ? Number(match[1]) : 6379
+  } catch {
+    return 6379
   }
 }
 
@@ -42,7 +54,7 @@ function redisGet(key) {
     const password = redisPassword()
     const socket = net.createConnection({
       host: process.env.REDIS_HOST || '127.0.0.1',
-      port: Number(process.env.REDIS_PORT || 6379),
+      port: redisPort(),
     })
     const commands = password ? [['AUTH', password], ['GET', key]] : [['GET', key]]
     const payload = commands.map((args) => `*${args.length}\r\n` + args.map((arg) => {
