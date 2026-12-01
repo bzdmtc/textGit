@@ -55,6 +55,7 @@ public class SecurityConfig {
                                 "/api/v1/public/**",
                                 "/api/v1/seckill/activities",
                                 "/uploads/**",
+                                "/ws/**",
                                 "/actuator/health",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

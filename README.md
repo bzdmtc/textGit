@@ -154,6 +154,13 @@ npm run dev
 - Swagger：http://localhost:8080/swagger-ui/index.html
 - 健康检查：http://localhost:8080/actuator/health
 
+## 实时聊天
+
+- 学生登录后，首页右下角「在线咨询」可以和授课老师或客服聊天。
+- 老师/客服登录后进入「会话工作台」`/admin/chats` 接待学生。
+- 客服账号：`service / Service@123`。
+- 在线状态、消息收发、未读、历史消息均已落库；实现说明见 `docs/实时聊天说明.md`。
+
 ## 演示账号
 
 | 账号 | 密码 | 分组 | 说明 |
@@ -161,6 +168,7 @@ npm run dev
 | admin | Admin@123 | ADMIN | 全部权限，ALL 数据范围 |
 | teacher | Teacher@123 | TEACHER | 管理端入口，OWN 数据范围 |
 | student | Student@123 | STUDENT | 学员，SELF 数据范围 |
+| service | Service@123 | SERVICE | 在线客服，会话工作台 |
 | teacher2 | Teacher@123 | TEACHER + STUDENT | 演示多分组权限并集 |
 
 邮箱登录演示：`student@example.com`。

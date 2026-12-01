@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import ChatWidget from '@/components/chat/ChatWidget.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -91,6 +92,8 @@ async function logout() {
         </div>
       </div>
     </footer>
+
+    <ChatWidget />
   </div>
 </template>
 

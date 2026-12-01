@@ -84,6 +84,10 @@ public enum PrivilegeRegistry {
 
     AUDIT_BROWSE("audit", "browse", "审计日志", "VIEW", "/admin/logs", "Document", 140),
 
+    CHAT_USE("chat", "use", "在线咨询", "VIEW", null, null, 400),
+    CHAT_SERVICE("chat", "service", "会话工作台", "VIEW", "/admin/chats", "ChatDotRound", 401),
+    CHAT_MANAGE("chat", "manage", "会话管理", "ACTION", null, null, 402),
+
     PROFILE_EDIT("profile", "edit", "编辑个人资料", "ACTION", null, null, 200);
 
     private final String module;
