@@ -52,7 +52,20 @@ watch(mode, (value) => {
   }
 })
 
-onMounted(loadCaptcha)
+onMounted(() => {
+  if (route.query.switch === '1') {
+    store.clearSession()
+  }
+  loadCaptcha()
+})
+
+function openNewWindowLogin() {
+  window.open(
+    `${window.location.origin}/login?switch=1`,
+    '_blank',
+    'noopener,noreferrer,width=980,height=760',
+  )
+}
 
 function startCountdown() {
   countdown.value = 60
@@ -333,7 +346,8 @@ async function submitRegister() {
 
         <div v-if="mode === 'login'" class="demo-hint">
           演示账号：admin / Admin@123<br />
-          邮箱验证码登录为无密码登录；开发环境验证码输出到后端日志。
+          邮箱验证码登录为无密码登录；开发环境验证码输出到后端日志。<br />
+          <a class="multi-login" @click="openNewWindowLogin">在新窗口登录其他账号</a>
         </div>
       </section>
     </div>
@@ -595,6 +609,16 @@ async function submitRegister() {
   font-size: 12px;
   line-height: 1.9;
   color: var(--text-faint);
+}
+
+.multi-login {
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.multi-login:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 880px) {

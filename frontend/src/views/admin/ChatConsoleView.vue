@@ -130,7 +130,7 @@ function formatTime(value?: string | null) {
                 {{ item.lastMessage || '暂无消息' }}
               </div>
               <div class="conversation-tags">
-                <span class="tag">{{ item.kind === 'SERVICE' ? '客服' : '老师咨询' }}</span>
+                <span class="tag">{{ item.kind === 'SERVICE' ? '智能客服' : '老师咨询' }}</span>
                 <span class="dot" :class="{ online: chat.onlineOf(item.peerUserId) }"></span>
                 <span class="tag muted">{{ chat.onlineOf(item.peerUserId) ? '在线' : '离线' }}</span>
                 <span v-if="item.status === 'CLOSED'" class="tag closed">已关闭</span>

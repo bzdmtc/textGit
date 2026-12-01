@@ -169,7 +169,7 @@ function formatTime(value?: string | null) {
           </div>
 
           <div class="chat-section">
-            <div class="section-title">客服</div>
+            <div class="section-title">智能客服</div>
             <button
               v-for="contact in serviceContacts"
               :key="`s-${contact.userId}`"
@@ -204,7 +204,7 @@ function formatTime(value?: string | null) {
               <span class="dot" :class="{ online: peerOnline }"></span>
             </div>
             <div class="contact-desc">
-              {{ active.peerTitle || (active.kind === 'SERVICE' ? '在线客服' : '授课老师') }}
+              {{ active.peerTitle || (active.kind === 'SERVICE' ? '智能客服' : '授课老师') }}
               · {{ peerOnline ? '在线' : '离线' }}
               <span v-if="chat.activeTyping" class="typing">正在输入…</span>
             </div>

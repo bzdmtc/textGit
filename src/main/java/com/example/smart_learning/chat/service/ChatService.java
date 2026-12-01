@@ -40,19 +40,22 @@ public class ChatService {
     private final TeacherRepository teacherRepository;
     private final ChatPresenceService presenceService;
     private final ChatSessionRegistry registry;
+    private final ChatAiService chatAiService;
 
     public ChatService(ChatConversationRepository conversationRepository,
                        ChatMessageRepository messageRepository,
                        SysUserRepository userRepository,
                        TeacherRepository teacherRepository,
                        ChatPresenceService presenceService,
-                       ChatSessionRegistry registry) {
+                       ChatSessionRegistry registry,
+                       ChatAiService chatAiService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.presenceService = presenceService;
         this.registry = registry;
+        this.chatAiService = chatAiService;
     }
 
     @Transactional
@@ -60,8 +63,8 @@ public class ChatService {
         if (ChatConversation.KIND_SERVICE.equalsIgnoreCase(kind)) {
             SysUser service = serviceUser();
             return List.of(new ChatDtos.Contact(
-                    service.getId(), null, displayName(service), "课程咨询 · 售后", service.getAvatar(),
-                    ChatConversation.KIND_SERVICE, presenceService.isOnline(service.getId())));
+                    service.getId(), null, "智能客服", "AI 问答助手", null,
+                    ChatConversation.KIND_SERVICE, true));
         }
         List<ChatDtos.Contact> result = new ArrayList<>();
         for (Teacher teacher : teacherRepository.findByStatusOrderBySortAscIdAsc("ACTIVE")) {
@@ -214,6 +217,10 @@ public class ChatService {
         afterCommit(() -> {
             registry.sendToUser(conversation.getStudentId(), event);
             registry.sendToUser(conversation.getPeerUserId(), event);
+            if (ChatConversation.KIND_SERVICE.equals(conversation.getKind())
+                    && userId.equals(conversation.getStudentId())) {
+                chatAiService.replyAsync(conversation.getId(), content);
+            }
         });
         return dto;
     }
@@ -302,7 +309,14 @@ public class ChatService {
         String peerName = "对方";
         String peerAvatar = null;
         String peerTitle = null;
-        if (ChatConversation.KIND_TEACHER.equals(conversation.getKind()) && conversation.getTeacherId() != null) {
+        boolean peerOnline = presenceService.isOnline(conversation.getPeerUserId());
+        if (ChatConversation.KIND_SERVICE.equals(conversation.getKind())) {
+            peerName = "智能客服";
+            peerTitle = "AI 问答助手";
+            peerAvatar = null;
+            peerOnline = true;
+        } else if (ChatConversation.KIND_TEACHER.equals(conversation.getKind())
+                && conversation.getTeacherId() != null) {
             Teacher teacher = teacherRepository.findById(conversation.getTeacherId()).orElse(null);
             if (teacher != null) {
                 peerName = teacher.getName();
@@ -327,7 +341,7 @@ public class ChatService {
                 peerName,
                 peerAvatar,
                 peerTitle,
-                presenceService.isOnline(conversation.getPeerUserId()),
+                peerOnline,
                 conversation.getLastMessage(),
                 conversation.getLastMessageAt(),
                 unread(conversation, viewerId),
@@ -345,11 +359,15 @@ public class ChatService {
 
     private ChatDtos.Message toMessage(ChatMessage message) {
         SysUser sender = userRepository.findById(message.getSenderId()).orElse(null);
+        String senderName = sender == null ? "用户" : displayName(sender);
+        if (sender != null && "service".equals(sender.getAccount())) {
+            senderName = "智能客服";
+        }
         return new ChatDtos.Message(
                 message.getId(),
                 message.getConversationId(),
                 message.getSenderId(),
-                sender == null ? "用户" : displayName(sender),
+                senderName,
                 message.getContent(),
                 message.getContentType(),
                 message.getSeq(),

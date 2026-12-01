@@ -156,10 +156,31 @@ npm run dev
 
 ## 实时聊天
 
-- 学生登录后，首页右下角「在线咨询」可以和授课老师或客服聊天。
-- 老师/客服登录后进入「会话工作台」`/admin/chats` 接待学生。
-- 客服账号：`service / Service@123`。
+- 学生登录后，首页右下角「在线咨询」可以找授课老师，或使用「智能客服」。
+- 老师登录后进入「会话工作台」`/admin/chats` 接待学生。
+- 智能客服调用 OpenAI 兼容 API，把课程/老师等数据库信息拼进提示词回答，暂不做 RAG。
 - 在线状态、消息收发、未读、历史消息均已落库；实现说明见 `docs/实时聊天说明.md`。
+
+### 多账号演示
+
+登录页底部有「在新窗口登录其他账号」。登录态按标签页隔离（sessionStorage）：
+
+- 同一个标签页刷新仍保持登录；
+- 新窗口/新标签页默认未登录，可以分别登录 `admin`、`teacher`、`student` 演示三种角色，互不覆盖。
+
+### 智能客服配置
+
+在 `application-local.yml` 中配置（该文件已被 git 忽略）：
+
+```yaml
+app:
+  ai:
+    base-url: https://api.deepseek.com
+    api-key: ${LLM_API_KEY:}
+    model: deepseek-chat
+```
+
+也可以直接设置环境变量 `LLM_API_KEY`。未配置 Key 时，智能客服会返回提示，不会编造答案。
 
 ## 演示账号
 
@@ -168,8 +189,9 @@ npm run dev
 | admin | Admin@123 | ADMIN | 全部权限，ALL 数据范围 |
 | teacher | Teacher@123 | TEACHER | 管理端入口，OWN 数据范围 |
 | student | Student@123 | STUDENT | 学员，SELF 数据范围 |
-| service | Service@123 | SERVICE | 在线客服，会话工作台 |
 | teacher2 | Teacher@123 | TEACHER + STUDENT | 演示多分组权限并集 |
+
+学生端的「客服」是智能问答客服，不需要登录客服账号；`service` 账号仅保留给后台内部使用。
 
 邮箱登录演示：`student@example.com`。
 开发环境（`app.auth.dev-mode=true`）验证码会输出到后端日志。
