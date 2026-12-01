@@ -38,36 +38,47 @@ function safeFileName(name: string) {
   return name.replace(/[\\/:*?"<>|]/g, '_').trim() || '资料'
 }
 
+function triggerNativeDownload(material: Material, extension: string) {
+  const link = document.createElement('a')
+  link.href = material.fileUrl
+  link.download = extension ? `${safeFileName(material.title)}.${extension}` : safeFileName(material.title)
+  link.target = '_blank'
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
 async function download(material: Material) {
+  const extension = extensionOf(material.fileUrl)
+
+  // 非文本文件交给浏览器流式下载（支持 Range/断点续传，不占前端内存）
+  if (!TEXT_EXTENSIONS.has(extension)) {
+    triggerNativeDownload(material, extension)
+    return
+  }
+
   try {
     const response = await fetch(material.fileUrl)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const buffer = await response.arrayBuffer()
-    const extension = extensionOf(material.fileUrl)
-
-    let blob: Blob
-    if (TEXT_EXTENSIONS.has(extension)) {
-      const bytes = new Uint8Array(buffer)
-      // 文本文件补 UTF-8 BOM，避免 Windows 记事本按 GBK 打开显示乱码
-      const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
-      blob = new Blob(hasBom ? [bytes] : [new Uint8Array([0xef, 0xbb, 0xbf]), bytes], {
-        type: 'text/plain;charset=utf-8',
-      })
-    } else {
-      blob = new Blob([buffer])
-    }
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // 文本文件补 UTF-8 BOM，避免 Windows 记事本按 GBK 打开显示乱码
+    const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+    const blob = new Blob(hasBom ? [bytes] : [new Uint8Array([0xef, 0xbb, 0xbf]), bytes], {
+      type: 'text/plain;charset=utf-8',
+    })
 
     const objectUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = objectUrl
-    link.download = extension ? `${safeFileName(material.title)}.${extension}` : safeFileName(material.title)
+    link.download = `${safeFileName(material.title)}.${extension}`
     document.body.appendChild(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(objectUrl)
   } catch {
-    ElMessage.warning('文件读取失败，已改为新窗口打开')
-    window.open(material.fileUrl, '_blank', 'noopener')
+    ElMessage.warning('文件读取失败，已改为浏览器直接下载')
+    triggerNativeDownload(material, extension)
   }
 }
 

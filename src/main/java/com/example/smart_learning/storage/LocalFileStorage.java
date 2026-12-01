@@ -19,7 +19,8 @@ import java.util.UUID;
 public class LocalFileStorage implements FileStorageService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "jpg", "jpeg", "png", "webp", "gif", "svg", "pdf", "mp4", "zip", "txt");
+            "jpg", "jpeg", "png", "webp", "gif", "svg", "pdf", "mp4", "zip", "txt",
+            "doc", "docx", "ppt", "pptx");
     private static final Set<String> ALLOWED_CATEGORIES = Set.of(
             "course", "avatar", "article", "material", "banner", "common");
 
