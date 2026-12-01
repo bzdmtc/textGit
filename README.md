@@ -337,8 +337,9 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 - 学习设计：[docs/learn.md](docs/learn.md)
 - 题库考试设计：[docs/practice.md](docs/practice.md)
 - 院校与看板设计：[docs/university-stats.md](docs/university-stats.md)
+- 实时聊天：[docs/实时聊天说明.md](docs/实时聊天说明.md)
 - 2026-11-25 会话记录：[docs/chat-history-2026-11-25.md](docs/chat-history-2026-11-25.md)
 
 ## 后续模块
 
-实时聊天（WebSocket/STOMP）、Elasticsearch 搜索等，按模块逐个交付，见 `docs/project-structure.md` 末尾规划。
+Elasticsearch 搜索等，按模块逐个交付，见 `docs/project-structure.md` 末尾规划。
