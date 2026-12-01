@@ -212,7 +212,6 @@ frontend/src/
 │   ├── HomeView.vue                        # 首页
 │   ├── CourseListView.vue                  # 课程中心
 │   ├── CourseDetailView.vue                # 课程详情/目录
-│   ├── TeacherListView.vue                 # 名师团队
 │   ├── ArticleListView.vue                 # 资讯列表
 │   ├── ArticleDetailView.vue               # 资讯详情
 │   └── MaterialListView.vue                # 资料下载

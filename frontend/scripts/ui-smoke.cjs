@@ -20,7 +20,6 @@ async function main() {
     ['/', '00-home.png', '热门课程'],
     ['/courses', '00b-courses.png', '课程中心'],
     ['/courses/1', '00c-course-detail.png', '课程目录'],
-    ['/teachers', '00d-teachers.png', '名师团队'],
     ['/articles', '00e-articles.png', '考研资讯'],
     ['/articles/1', '00f-article-detail.png', '考研资讯'],
     ['/materials', '00g-materials.png', '资料下载'],

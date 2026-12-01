@@ -16,7 +16,6 @@ const navs = [
   { path: '/universities', label: '院校库' },
   { path: '/practice', label: '题库' },
   { path: '/seckill', label: '秒杀专区' },
-  { path: '/teachers', label: '名师团队' },
   { path: '/articles', label: '考研资讯' },
   { path: '/materials', label: '资料下载' },
 ]

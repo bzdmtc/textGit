@@ -142,7 +142,6 @@ onMounted(load)
           <h2>名师团队</h2>
           <p>多年考研教学经验，讲练结合</p>
         </div>
-        <router-link to="/teachers" class="more-link">全部名师 →</router-link>
       </div>
       <div class="teacher-grid">
         <div v-for="teacher in data.teachers" :key="teacher.id" class="teacher-card">

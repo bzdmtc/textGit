@@ -37,7 +37,6 @@ async function main() {
     ['/courses/1', 'style-course-detail.png', '课程目录'],
     ['/universities', 'style-universities.png', '院校'],
     ['/seckill', 'style-seckill.png', '秒杀'],
-    ['/teachers', 'style-teachers.png', '名师团队'],
     ['/articles', 'style-articles.png', '考研资讯'],
     ['/materials', 'style-materials.png', '资料下载'],
   ]) {

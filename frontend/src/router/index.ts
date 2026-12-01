@@ -48,7 +48,6 @@ const router = createRouter({
           component: () => import('@/views/public/LearnView.vue'),
           meta: { requiresAuth: true },
         },
-        { path: 'teachers', name: 'teachers', component: () => import('@/views/public/TeacherListView.vue') },
         { path: 'articles', name: 'articles', component: () => import('@/views/public/ArticleListView.vue') },
         { path: 'articles/:id', name: 'article-detail', component: () => import('@/views/public/ArticleDetailView.vue') },
         { path: 'materials', name: 'materials', component: () => import('@/views/public/MaterialListView.vue') },
