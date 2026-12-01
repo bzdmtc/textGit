@@ -9,7 +9,6 @@ import com.example.smart_learning.auth.dto.MeResponse;
 import com.example.smart_learning.auth.dto.RefreshRequest;
 import com.example.smart_learning.auth.dto.RegisterRequest;
 import com.example.smart_learning.auth.dto.SmsCodeRequest;
-import com.example.smart_learning.auth.dto.SmsLoginRequest;
 import com.example.smart_learning.auth.dto.TokenResponse;
 import com.example.smart_learning.auth.service.AuthService;
 import com.example.smart_learning.auth.service.AuthThrottleService;
@@ -66,12 +65,6 @@ public class AuthController {
     public ApiResponse<CodeSentResponse> sendSmsCode(@Valid @RequestBody SmsCodeRequest request, HttpServletRequest http) {
         throttleService.check("sms-code", clientIp(http), 10, MINUTE);
         return ApiResponse.success(verificationCodeService.sendSms(request.phone()));
-    }
-
-    @PostMapping("/sms/login")
-    public ApiResponse<TokenResponse> loginBySms(@Valid @RequestBody SmsLoginRequest request, HttpServletRequest http) {
-        throttleService.check("sms-login", clientIp(http), 20, MINUTE);
-        return ApiResponse.success(authService.loginBySms(request));
     }
 
     @PostMapping("/register")

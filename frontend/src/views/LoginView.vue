@@ -16,7 +16,6 @@ const accountForm = reactive({ account: 'admin', password: 'Admin@123' })
 const registerForm = reactive({ target: '', code: '', password: '', nickname: '' })
 const phonePattern = /^1[3-9]\d{9}$/
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-const smsForm = reactive({ phone: '13800000000', code: '' })
 const emailForm = reactive({ email: 'student@example.com', code: '' })
 const loginCaptcha = reactive({ id: '', image: '', code: '' })
 const sending = ref(false)
@@ -69,26 +68,6 @@ function startCountdown() {
 
 onBeforeUnmount(() => window.clearInterval(timer))
 
-async function sendSms() {
-  if (sending.value) return
-  if (!/^1[3-9]\d{9}$/.test(smsForm.phone)) {
-    ElMessage.warning('请输入正确的手机号')
-    return
-  }
-  sending.value = true
-  try {
-    const response = await authApi.sendSmsCode(smsForm.phone)
-    startCountdown()
-    ElMessage.success(response.data.data.mock
-      ? '验证码已发送（模拟短信，请查看后端日志）'
-      : '验证码已发送')
-  } catch {
-    // 错误提示由 axios 拦截器统一处理
-  } finally {
-    sending.value = false
-  }
-}
-
 async function sendEmail() {
   if (sending.value) return
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailForm.email)) {
@@ -133,18 +112,6 @@ async function submitAccount() {
     await afterLogin()
   } catch {
     // 验证码校验后即作废，失败后换一张
-    await loadCaptcha()
-  }
-}
-
-async function submitSms() {
-  if (store.loading) return
-  if (!ensureCaptcha()) return
-  try {
-    await store.loginBySms(smsForm.phone, smsForm.code, captchaPayload())
-    ElMessage.success('登录成功')
-    await afterLogin()
-  } catch {
     await loadCaptcha()
   }
 }
@@ -292,39 +259,6 @@ async function submitRegister() {
           </el-form>
         </el-tab-pane>
 
-        <el-tab-pane label="手机号登录" name="sms">
-          <el-form label-position="top" @keyup.enter="submitSms">
-            <el-form-item label="手机号">
-              <el-input v-model="smsForm.phone" placeholder="请输入手机号" />
-            </el-form-item>
-            <el-form-item label="验证码">
-              <div style="display: flex; gap: 10px; width: 100%">
-                <el-input v-model="smsForm.code" maxlength="6" placeholder="6 位验证码" />
-                <el-button :disabled="countdown > 0" :loading="sending" @click="sendSms">
-                  {{ countdown > 0 ? `${countdown}s` : '获取验证码' }}
-                </el-button>
-              </div>
-            </el-form-item>
-            <el-form-item label="图形验证码">
-              <div class="captcha-row">
-                <el-input v-model="loginCaptcha.code" maxlength="4" placeholder="输入图片中的字符" />
-                <img
-                  v-if="loginCaptcha.image"
-                  class="captcha-img"
-                  :src="loginCaptcha.image"
-                  :data-captcha-id="loginCaptcha.id"
-                  alt="图形验证码"
-                  title="点击刷新"
-                  @click="loadCaptcha"
-                />
-              </div>
-            </el-form-item>
-            <el-button type="primary" style="width: 100%" :loading="store.loading" @click="submitSms">
-              登录
-            </el-button>
-          </el-form>
-        </el-tab-pane>
-
         <el-tab-pane label="邮箱登录" name="email">
           <el-form label-position="top" @keyup.enter="submitEmail">
             <el-form-item label="邮箱">
@@ -399,7 +333,7 @@ async function submitRegister() {
 
         <div v-if="mode === 'login'" class="demo-hint">
           演示账号：admin / Admin@123<br />
-          验证码登录为无密码登录；开发环境验证码输出到后端日志。
+          邮箱验证码登录为无密码登录；开发环境验证码输出到后端日志。
         </div>
       </section>
     </div>

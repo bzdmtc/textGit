@@ -48,7 +48,6 @@ public class SecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/captcha",
                                 "/api/v1/auth/sms/code",
-                                "/api/v1/auth/sms/login",
                                 "/api/v1/auth/email/code",
                                 "/api/v1/auth/email/login",
                                 "/api/v1/auth/register",

@@ -65,8 +65,8 @@
 - JDK 17
 - Node.js 22+
 - SQL Server 2025（本机实例 `localhost:1433`）
-- Redis 7+（默认 `127.0.0.1:6379`；密码通过本地配置或环境变量提供，不提交到仓库）
-- 可选：Kafka 4.x（`docker compose up -d kafka`）
+- Redis 7+（`docker compose up -d redis`，映射本机 `6380`；开发默认密码 `pass4Redis`，生产环境请用环境变量覆盖）
+- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单必需）
 
 ## 本地私有配置
 
@@ -127,11 +127,13 @@ sqlcmd -S localhost -E -C -Q "RESTORE DATABASE smart_learning_read FROM DISK=N'C
 
 ## 启动
 
-秒杀需要 Kafka；首次使用先启动中间件：
+秒杀需要 Redis 与 Kafka；首次使用先启动中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
 
 ```bash
-docker compose up -d kafka
+docker compose up -d
 ```
+
+Redis 映射到本机 `6380`（与 6379 上的其他 Redis 实例隔离），密码为 `pass4Redis`。
 
 后端：
 
@@ -161,7 +163,7 @@ npm run dev
 | student | Student@123 | STUDENT | 学员，SELF 数据范围 |
 | teacher2 | Teacher@123 | TEACHER + STUDENT | 演示多分组权限并集 |
 
-手机号登录演示：`13800000000`；邮箱登录演示：`student@example.com`。
+邮箱登录演示：`student@example.com`。
 开发环境（`app.auth.dev-mode=true`）验证码会输出到后端日志。
 
 ## 交易演示流程
@@ -254,8 +256,7 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 |---|---|---|
 | GET | `/api/v1/auth/captcha` | 获取图形验证码（Base64 图片，2 分钟有效） |
 | POST | `/api/v1/auth/login` | 账号密码登录（需图形验证码） |
-| POST | `/api/v1/auth/sms/code` | 发送短信验证码（模拟） |
-| POST | `/api/v1/auth/sms/login` | 手机号验证码登录（需已注册 + 图形验证码） |
+| POST | `/api/v1/auth/sms/code` | 发送短信验证码（模拟，用于手机号注册） |
 | POST | `/api/v1/auth/email/code` | 发送邮箱验证码 |
 | POST | `/api/v1/auth/email/login` | 邮箱验证码登录（需已注册 + 图形验证码） |
 | POST | `/api/v1/auth/register` | 手机号/邮箱验证码注册，注册后自动登录 |

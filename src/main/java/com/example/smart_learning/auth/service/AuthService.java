@@ -5,7 +5,6 @@ import com.example.smart_learning.auth.dto.LoginRequest;
 import com.example.smart_learning.auth.dto.MeResponse;
 import com.example.smart_learning.auth.dto.RefreshRequest;
 import com.example.smart_learning.auth.dto.RegisterRequest;
-import com.example.smart_learning.auth.dto.SmsLoginRequest;
 import com.example.smart_learning.auth.dto.TokenResponse;
 import com.example.smart_learning.auth.dto.UserProfile;
 import com.example.smart_learning.auth.entity.RefreshToken;
@@ -105,20 +104,6 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
         clearLoginFailures(account);
-        user.setLastLoginAt(LocalDateTime.now(ZoneOffset.UTC));
-        userRepository.save(user);
-        LoginUser loginUser = userDetailsService.loadById(user.getId());
-        return issueTokens(user, loginUser);
-    }
-
-    @Transactional
-    public TokenResponse loginBySms(SmsLoginRequest request) {
-        captchaService.verify(request.captchaId(), request.captchaCode());
-        // 先验码再查用户，避免未注册手机号未持有验证码时被枚举
-        verificationCodeService.verify("sms", request.phone(), request.code());
-        SysUser user = userRepository.findByPhone(request.phone())
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND, "该手机号未注册，请先注册"));
-        ensureActive(user);
         user.setLastLoginAt(LocalDateTime.now(ZoneOffset.UTC));
         userRepository.save(user);
         LoginUser loginUser = userDetailsService.loadById(user.getId());

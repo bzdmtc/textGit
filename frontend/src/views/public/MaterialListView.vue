@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { publicApi } from '@/api/public'
 import type { Material } from '@/types'
+
+const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md'])
 
 const materials = ref<Material[]>([])
 const subject = ref('')
@@ -23,6 +26,49 @@ function sizeText(size: number) {
   if (size > 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
   if (size > 1024) return `${(size / 1024).toFixed(0)} KB`
   return `${size} B`
+}
+
+function extensionOf(url: string) {
+  const clean = url.split(/[?#]/)[0]
+  const dot = clean.lastIndexOf('.')
+  return dot >= 0 ? clean.slice(dot + 1).toLowerCase() : ''
+}
+
+function safeFileName(name: string) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').trim() || '资料'
+}
+
+async function download(material: Material) {
+  try {
+    const response = await fetch(material.fileUrl)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const buffer = await response.arrayBuffer()
+    const extension = extensionOf(material.fileUrl)
+
+    let blob: Blob
+    if (TEXT_EXTENSIONS.has(extension)) {
+      const bytes = new Uint8Array(buffer)
+      // 文本文件补 UTF-8 BOM，避免 Windows 记事本按 GBK 打开显示乱码
+      const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+      blob = new Blob(hasBom ? [bytes] : [new Uint8Array([0xef, 0xbb, 0xbf]), bytes], {
+        type: 'text/plain;charset=utf-8',
+      })
+    } else {
+      blob = new Blob([buffer])
+    }
+
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = extension ? `${safeFileName(material.title)}.${extension}` : safeFileName(material.title)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  } catch {
+    ElMessage.warning('文件读取失败，已改为新窗口打开')
+    window.open(material.fileUrl, '_blank', 'noopener')
+  }
 }
 
 onMounted(load)
@@ -53,9 +99,7 @@ onMounted(load)
             <span>{{ material.downloadCount }} 次下载</span>
           </div>
         </div>
-        <a :href="material.fileUrl" target="_blank" rel="noopener">
-          <el-button type="primary" plain>下载</el-button>
-        </a>
+        <el-button type="primary" plain @click="download(material)">下载</el-button>
       </div>
     </div>
     <el-empty v-if="!loading && materials.length === 0" description="暂无资料" />

@@ -4,6 +4,8 @@
 spring:
   data:
     redis:
+      # docker compose 中的 redis 容器映射到本机 6380
+      port: 6380
       password: your-redis-password
 
 app:

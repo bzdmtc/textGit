@@ -57,21 +57,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function loginBySms(phone: string, code: string, captcha?: { id: string; code: string }) {
-    loading.value = true
-    try {
-      const response = await authApi.loginBySms({
-        phone,
-        code,
-        captchaId: captcha?.id,
-        captchaCode: captcha?.code,
-      })
-      setSession(response.data.data)
-    } finally {
-      loading.value = false
-    }
-  }
-
   async function loginByEmail(email: string, code: string, captcha?: { id: string; code: string }) {
     loading.value = true
     try {
@@ -126,7 +111,6 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession,
     fetchMe,
     loginByAccount,
-    loginBySms,
     loginByEmail,
     register,
     logout,
