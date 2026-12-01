@@ -50,7 +50,7 @@
   - 用户管理完善：状态/职位筛选、注册与最近登录、活跃数据（订单/消费/选课/刷题/错题）
   - 审计日志完善：目标类型、动作关键词、操作人、日期范围检索
 - 后台页面：数据看板、权限分组、用户管理、审计日志、课程/讲师/文章/资料/Banner、订单、退款、优惠券、秒杀、评价审核、题库、试卷、院校库
-- Flyway 迁移与种子数据（V1–V21）
+- Flyway 迁移与种子数据（V1–V22）
 
 ## 技术栈
 
@@ -116,7 +116,7 @@ sqlcmd -S localhost -E -C -i scripts/init-databases.sql \
   -v MASTER_PASSWORD="<MASTER_DB_PASSWORD>" READ_PASSWORD="<READ_DB_PASSWORD>"
 ```
 
-首次启动时 Flyway 只对主库执行迁移（当前 V1–V13）。开发环境可把主库备份还原到从库：
+首次启动时 Flyway 只对主库执行迁移（当前 V1–V22）。开发环境可把主库备份还原到从库：
 
 ```bash
 sqlcmd -S localhost -E -C -Q "BACKUP DATABASE smart_learning TO DISK=N'C:\temp\smart_learning.bak' WITH INIT"

@@ -1,6 +1,6 @@
 # 项目代码地图
 
-> 本文件随模块交付持续更新。当前覆盖 **模块 1：系统底座**、**模块 2：课程与内容**、**模块 3：交易**、**模块 4：秒杀**、**模块 5：学习**、**模块 6：题库与考试** 和 **模块 7：院校与看板**。
+> 本文件随模块交付持续更新。当前覆盖 **模块 1–7**（系统底座、课程与内容、交易、秒杀、学习、题库与考试、院校与看板）与**实时聊天**。
 
 ## 一、目录树
 
@@ -9,7 +9,7 @@
 smart_learning/
 ├── pom.xml                                # 后端依赖与构建
 ├── README.md                              # 启动、演示账号、接口入口
-├── docker-compose.yml                     # Kafka（KRaft 单节点，秒杀模块使用）
+├── docker-compose.yml                     # Redis（6380）+ Kafka（KRaft 单节点）
 ├── docs/
 │   ├── project-structure.md               # 本文件：代码地图
 │   ├── permission.md                      # 禅道式权限设计
@@ -18,6 +18,7 @@ smart_learning/
 │   ├── learn.md                           # 学习：进度/笔记/收藏/评价审核
 │   ├── practice.md                        # 题库：判分/套卷/错题本/权限
 │   ├── university-stats.md                # 院校库、数据看板、用户活跃与审计
+│   ├── 实时聊天说明.md                     # WebSocket 聊天实现说明
 │   └── chat-history-2026-11-25.md         # 本次项目会话记录
 ├── scripts/
 │   ├── init-databases.sql                 # 建库、账号、权限
@@ -55,13 +56,13 @@ smart_learning/
 │   │   ├── entity/RefreshToken.java       # refresh token 持久化
 │   │   ├── repository/RefreshTokenRepository.java
 │   │   └── service/
-│   │       ├── AuthService.java           # 三种登录、验证码注册、失败冷却、令牌轮换
+│   │       ├── AuthService.java           # 账号密码/邮箱验证码登录、验证码注册、失败冷却、令牌轮换
 │   │       ├── VerificationCodeService.java # Redis 验证码/限流/错误次数
 │   │       ├── CaptchaService.java        # 图形验证码生成/一次性校验
 │   │       ├── AuthThrottleService.java   # 登录/发码/注册的 IP 级限流
-│   │       ├── SmsSender.java             # 短信发送抽象
+│   │       ├── SmsSender.java             # 短信发送抽象（手机号注册验证码）
 │   │       ├── MockSmsSender.java         # 模拟短信（日志）
-│   │       └── EmailCodeSender.java       # 邮件验证码（可配 SMTP）
+│   │       └── EmailCodeSender.java       # 邮件验证码（SMTP，发件人=登录账号）
 │   ├── permission/
 │   │   ├── controller/                    # 分组、权限字典、用户、审计接口
 │   │   ├── dto/                           # Group/Priv/User/PermissionSnapshot 等
@@ -79,12 +80,21 @@ smart_learning/
 │   ├── user/
 │   │   ├── entity/SysUser.java            # sys_user
 │   │   └── repository/SysUserRepository.java
+│   ├── chat/
+│   │   ├── controller/                    # 学员聊天、客服会话工作台接口
+│   │   ├── dto/ChatDtos.java              # 联系人/会话/消息 DTO
+│   │   ├── entity/                        # chat_conversation、chat_message
+│   │   ├── repository/                    # 会话/消息 Repository
+│   │   ├── service/                       # ChatService、在线状态、WS ticket
+│   │   └── ws/                            # /ws/chat 握手、会话注册、消息处理
 │   └── system/controller/SystemController.java # 主/从路由自检、Kafka 生产者冒烟
 ├── src/main/resources/
 │   ├── application.yml                    # 数据源、Redis、Kafka、JWT、邮件
 │   └── db/migration/
 │       ├── V1__rbac_schema.sql            # 权限/用户/令牌表
-│       └── V2__rbac_seed.sql              # 分组、权限、演示账号
+│       ├── V2__rbac_seed.sql              # 分组、权限、演示账号
+│       ├── ...                            # V3–V21 见第五节迁移对照
+│       └── V22__chat_schema.sql           # 聊天表 + 客服账号/权限
 └── src/test/                              # 集成测试（随模块补充）
 ```
 
@@ -92,9 +102,9 @@ smart_learning/
 
 ```text
 frontend/
-├── vite.config.ts                         # /api 代理到 8080
+├── vite.config.ts                         # /api、/uploads 代理到 8080，/ws 代理 WebSocket
 ├── scripts/                               # Playwright UI 冒烟脚本
-│   └── lib/auth-helper.cjs                # 冒烟登录共用逻辑（自动处理图形验证码）
+│   └── lib/auth-helper.cjs                # 冒烟登录共用逻辑（图形验证码、Redis 端口/密码读取）
 ├── src/
 │   ├── main.ts                            # Vue/Pinia/Element Plus/路由/指令
 │   ├── App.vue
@@ -104,19 +114,23 @@ frontend/
 │   │   ├── auth.ts                        # 登录/注册/图形验证码/me
 │   │   ├── permission.ts                  # 分组/权限点
 │   │   ├── user.ts                        # 用户/审计
+│   │   ├── chat.ts                        # 联系人/会话/消息/WS ticket
 │   │   └── system.ts                      # 路由自检
+│   ├── components/chat/ChatWidget.vue     # 学员端在线咨询浮窗
 │   ├── stores/auth.ts                     # 登录态、权限、菜单
+│   ├── stores/chat.ts                     # 聊天会话、消息、在线状态、WS 重连
 │   ├── directives/privilege.ts            # v-priv 按钮权限
 │   ├── router/index.ts                    # 路由守卫
 │   ├── layouts/AdminLayout.vue            # 后台布局/动态菜单
 │   └── views/
-│       ├── LoginView.vue                  # 登录（图形验证码）/注册
+│       ├── LoginView.vue                  # 登录（账号密码/邮箱验证码，均需图形验证码）/注册
 │       ├── ForbiddenView.vue
 │       ├── NotFoundView.vue
 │       └── admin/
 │           ├── DashboardView.vue          # 概览 + 读写路由自检
 │           ├── GroupListView.vue          # 权限分组/权限树
 │           ├── UserListView.vue           # 用户/分组/权限预览
+│           ├── ChatConsoleView.vue        # 客服/老师会话工作台
 │           └── AuditLogView.vue           # 审计日志
 ```
 
@@ -128,7 +142,7 @@ frontend/
 | `common/datasource/RoutingDataSource` | 系统底座 | 按事务只读标记路由，从库故障回退主库 | `/api/v1/system/route-check/*` |
 | `system/controller/SystemController` | 系统底座 | 读写路由自检、Kafka 生产者冒烟 | `/api/v1/system/kafka-check` |
 | `security/JwtAuthenticationFilter` | 认证 | Bearer 解析、加载权限 | `Authorization` 头、`sys_user` |
-| `auth/service/AuthService` | 认证 | 密码/短信/邮箱登录、验证码注册、失败逐级冷却、刷新轮换 | `/api/v1/auth/*`、`refresh_token` |
+| `auth/service/AuthService` | 认证 | 账号密码/邮箱验证码登录、验证码注册、失败逐级冷却、刷新轮换 | `/api/v1/auth/*`、`refresh_token` |
 | `auth/service/VerificationCodeService` | 认证 | Redis 验证码、限流、错误次数 | `auth:code:*`、`auth:send:*` |
 | `auth/service/CaptchaService` | 认证 | 图形验证码生成与一次性校验，登录必填、注册不需要 | `/api/v1/auth/captcha`、`auth:captcha:*` |
 | `auth/service/AuthThrottleService` | 认证 | 登录/发码/注册的 IP 级限流 | `auth:throttle:*` |
@@ -150,7 +164,7 @@ frontend/
 | `views/public/UniversityDetailView.vue` | 院校 | 院校详情、分数线走势图 | `/universities/:id` |
 | `views/admin/UniversityListView.vue` | 院校 | 后台院校管理与招生数据抽屉 | `/admin/universities` |
 | `views/admin/DashboardView.vue` | 看板 | 数据看板（KPI/趋势/热销/状态） | `/admin/dashboard` |
-| `views/LoginView.vue` | 认证 | 登录（三种方式，均需图形验证码）/ 注册入口 | `/login` |
+| `views/LoginView.vue` | 认证 | 登录（账号密码 + 邮箱验证码，均需图形验证码）/ 注册入口 | `/login` |
 | `layouts/AdminLayout.vue` | 系统底座 | 后端菜单驱动的后台布局 | `/me` 返回的 `menus` |
 
 ## 三、模块 2：课程与内容代码地图
@@ -222,8 +236,9 @@ frontend/src/
 | `course/service/CoursePublicService` | 课程 | 前台课程列表/详情，只读从库 | `/api/v1/public/courses*` |
 | `course/service/TeacherAdminService` | 讲师 | 讲师维护、归属校验 | `/api/v1/admin/teachers*`、`teacher` |
 | `content/service/ContentAdminService` | 内容 | 文章/资料/Banner、HTML 清洗 | `/api/v1/admin/articles|materials|banners` |
-| `content/service/ContentPublicService` | 内容 | 前台资讯/资料/Banner | `/api/v1/public/articles|materials|banners` |
-| `storage/LocalFileStorage` | 内容 | 本地文件存储与路径校验 | `/api/v1/admin/upload`、`/uploads/**` |
+| `content/service/ContentPublicService` | 内容 | 前台资讯/资料/Banner；资料读主库，后台新建即时可见 | `/api/v1/public/articles|materials|banners` |
+| `storage/LocalFileStorage` | 内容 | 本地文件存储与路径校验；白名单含 pdf/zip/txt/mp4/doc/docx/ppt/pptx 等 | `/api/v1/admin/upload`、`/uploads/**` |
+| `views/public/MaterialListView.vue` | 内容 | 资料下载：非文本走原生流式下载（Range），文本补 UTF-8 BOM | `/materials`、`/api/v1/public/materials` |
 | `views/public/HomeView.vue` | 前台 | 首页 Banner/热门课程/名师/资讯 | `/api/v1/public/home` |
 | `views/admin/CourseListView.vue` | 课程 | 课程与章节课时后台页 | `/admin/courses` |
 
@@ -537,6 +552,49 @@ frontend/src/
 | `scripts/university-smoke.mjs` | 公开检索/详情 → 后台 CRUD/重复校验 → 停用隐藏/精选 → 看板一致性 → 用户活跃 → 审计 → 权限隔离 |
 | `scripts/reset-university-data.sql` | 清理 SMOKE 前缀院校及其专业/分数线/报录比与相关审计 |
 
+## 四之六、实时聊天代码地图
+
+### 后端新增
+
+| 路径 | 说明 |
+|---|---|
+| `chat/entity/ChatConversation`、`ChatMessage` | 会话（教师/客服）与消息落库 |
+| `chat/repository/*` | 会话/消息检索、未读统计 |
+| `chat/service/ChatService` | 联系人、会话创建/复用、收发消息、已读、未读 |
+| `chat/service/ChatPresenceService` | 在线状态（Redis 在线集合） |
+| `chat/service/ChatWsTicketService` | WebSocket 一次性票据 |
+| `chat/ws/ChatWebSocketConfig` | `/ws/chat` 端点与允许来源 |
+| `chat/ws/ChatHandshakeInterceptor` | 握手票据/登录校验 |
+| `chat/ws/ChatSessionRegistry`、`ChatWebSocketHandler` | 会话注册、消息推送 |
+| `chat/controller/ChatController` | `/api/v1/chat/**`（学员/老师） |
+| `chat/controller/ChatAdminController` | 客服会话工作台接口 |
+| `V22__chat_schema.sql` | 聊天表、SERVICE 分组、service 账号、chat 权限点 |
+
+### 前端新增
+
+| 文件 | 说明 |
+|---|---|
+| `components/chat/ChatWidget.vue` | 学员端右下角「在线咨询」浮窗 |
+| `stores/chat.ts` | 会话/消息/在线状态/WebSocket 重连 |
+| `api/chat.ts` | 联系人、会话、消息、未读、WS ticket |
+| `views/admin/ChatConsoleView.vue` | 客服/老师会话工作台 |
+| `vite.config.ts` | `/ws` WebSocket 代理 |
+| `router/index.ts`、`App.vue`、`PublicLayout.vue`、`AdminLayout.vue` | 聊天路由与入口 |
+
+### 路径 ↔ 功能对照
+
+| 路径 | 模块 | 功能 |
+|---|---|---|
+| `/admin/chats` | 聊天 | 客服/老师会话工作台（`chat:service`） |
+| `/api/v1/chat/contacts` | 聊天 | 可咨询的老师/客服及在线状态 |
+| `/api/v1/chat/conversations*` | 聊天 | 会话创建/列表/历史消息/已读 |
+| `/api/v1/chat/messages` | 聊天 | 发送消息（HTTP 兜底） |
+| `/api/v1/chat/unread-count` | 聊天 | 未读数 |
+| `/api/v1/chat/ws-ticket` | 聊天 | 获取 WebSocket 一次性票据 |
+| `/ws/chat` | 聊天 | WebSocket 实时收发与在线状态 |
+
+演示账号：`service / Service@123`。
+
 ## 五、数据库迁移对照
 
 | 脚本 | 模块 | 内容 |
@@ -562,6 +620,7 @@ frontend/src/
 | `V19__position_seed.sql` | 权限 | 5 个演示职位映射到 ADMIN/TEACHER/STUDENT/LIMITED |
 | `V20__university_schema.sql` | 院校 | `university`、`university_major`、`score_line`、`admission_stat` 及唯一索引/外键 |
 | `V21__university_seed.sql` | 院校 | 4 个院校权限点、ADMIN 授权、10 所院校、13 个专业、2023–2025 分数线与报录比 |
+| `V22__chat_schema.sql` | 实时聊天 | `chat_conversation`、`chat_message`、SERVICE 分组、`service` 演示账号、`chat` 权限点 |
 
 ## 六、后续模块规划
 
@@ -574,5 +633,5 @@ frontend/src/
 | 学习 | `learn/`、播放器/进度/笔记/收藏/评价 | 已完成 |
 | 题库考试 | `question/`、`exam/`、练习/套卷/错题本/成绩 | 已完成 |
 | 院校看板 | `university/`、`stats/`、院校详情/后台管理/数据看板 | 已完成 |
-| 实时聊天 | `chat/`（WebSocket/STOMP） | 后续 |
+| 实时聊天 | `chat/`、ChatWidget、会话工作台（自定义 WebSocket 协议，非 STOMP） | 已完成 |
 | Elasticsearch | `search/` 的 ES 实现 | 后续 |
