@@ -1,9 +1,11 @@
 package com.example.smart_learning.chat.service;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -16,6 +18,17 @@ public class ChatWsTicketService {
 
     private static final String KEY = "chat:ws-ticket:";
     private static final Duration TTL = Duration.ofSeconds(60);
+
+    /**
+     * 原子地读取并删除票据。
+     * 旧版 Redis（< 6.2）不支持 GETDEL，因此用 Lua 脚本实现同样的语义，
+     * 既兼容 Redis 5.x，又避免 get + delete 之间的并发重复消费。
+     */
+    private static final DefaultRedisScript<String> CONSUME_SCRIPT = new DefaultRedisScript<>(
+            "local v = redis.call('GET', KEYS[1]) "
+                    + "if v then redis.call('DEL', KEYS[1]) end "
+                    + "return v",
+            String.class);
 
     private final StringRedisTemplate redis;
 
@@ -33,7 +46,7 @@ public class ChatWsTicketService {
         if (ticket == null || ticket.isBlank()) {
             return null;
         }
-        String value = redis.opsForValue().getAndDelete(KEY + ticket);
+        String value = redis.execute(CONSUME_SCRIPT, List.of(KEY + ticket));
         if (value == null) {
             return null;
         }
