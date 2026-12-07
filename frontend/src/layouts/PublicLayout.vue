@@ -16,7 +16,6 @@ const navs = [
   { path: '/universities', label: '院校库' },
   { path: '/practice', label: '题库' },
   { path: '/seckill', label: '秒杀专区' },
-  { path: '/teachers', label: '名师团队' },
   { path: '/articles', label: '考研资讯' },
   { path: '/materials', label: '资料下载' },
 ]
@@ -57,7 +56,7 @@ async function logout() {
             <router-link to="/user?tab=orders" class="admin-link">我的中心</router-link>
             <router-link
               v-if="hasAdminMenu"
-              :to="store.hasPriv('admin', 'access') ? '/admin/dashboard' : '/admin/courses'"
+              :to="store.adminHomePath"
               class="admin-link"
             >后台管理</router-link>
             <el-button text @click="logout">退出</el-button>

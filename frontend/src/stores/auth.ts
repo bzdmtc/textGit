@@ -19,6 +19,13 @@ export const useAuthStore = defineStore('auth', () => {
     return Boolean(rights.value[module]?.includes(method))
   }
 
+  /** 有后台菜单时取第一个可访问的后台页面；否则回前台首页。 */
+  const adminHomePath = computed(() => {
+    if (hasPriv('admin', 'access')) return '/admin/dashboard'
+    const menu = menus.value.find((item) => item.path?.startsWith('/admin'))
+    return menu?.path || '/'
+  })
+
   function setSession(data: TokenResponse) {
     accessToken.value = data.accessToken
     refreshToken.value = data.refreshToken
@@ -106,6 +113,7 @@ export const useAuthStore = defineStore('auth', () => {
     menus,
     displayName,
     hasPriv,
+    adminHomePath,
     setSession,
     clearSession,
     fetchMe,

@@ -386,7 +386,6 @@ onMounted(load)
 }
 
 .practice-card {
-  margin-top: -56px;
   border-radius: 16px;
   border-color: var(--line);
   box-shadow: var(--shadow-md);

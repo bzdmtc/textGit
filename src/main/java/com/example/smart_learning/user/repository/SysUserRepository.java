@@ -21,7 +21,7 @@ public interface SysUserRepository extends JpaRepository<SysUser, Long> {
             "or lower(coalesce(u.email, '')) like lower(concat('%', :keyword, '%'))) " +
             "and (:status is null or u.status = :status) " +
             "and (:position is null or u.position = :position) " +
-            "order by u.id desc")
+            "order by u.id asc")
     Page<SysUser> search(@Param("keyword") String keyword,
                          @Param("status") String status,
                          @Param("position") String position,

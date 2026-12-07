@@ -24,15 +24,18 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final ChatService chatService;
     private final ChatPresenceService presenceService;
     private final ChatSessionRegistry registry;
+    private final ChatEventBus eventBus;
     private final ObjectMapper objectMapper;
 
     public ChatWebSocketHandler(ChatService chatService,
                                 ChatPresenceService presenceService,
                                 ChatSessionRegistry registry,
+                                ChatEventBus eventBus,
                                 ObjectMapper objectMapper) {
         this.chatService = chatService;
         this.presenceService = presenceService;
         this.registry = registry;
+        this.eventBus = eventBus;
         this.objectMapper = objectMapper;
     }
 
@@ -85,7 +88,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                     Long conversationId = node.path("conversationId").asLong();
                     boolean typing = node.path("typing").asBoolean(false);
                     Long peer = chatService.peerOf(conversationId, userId);
-                    registry.sendToUser(peer, Map.of(
+                    eventBus.sendToUser(peer, Map.of(
                             "type", "TYPING",
                             "conversationId", conversationId,
                             "userId", userId,

@@ -107,13 +107,7 @@ async function afterLogin() {
     await router.replace(redirect)
     return
   }
-  if (store.hasPriv('admin', 'access')) {
-    await router.replace('/admin/dashboard')
-  } else if (store.hasPriv('course', 'browse')) {
-    await router.replace('/admin/courses')
-  } else {
-    await router.replace('/')
-  }
+  await router.replace(store.adminHomePath)
 }
 
 async function submitAccount() {

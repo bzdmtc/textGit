@@ -9,7 +9,6 @@ import type {
   HomeData,
   Material,
   PageResult,
-  Teacher,
 } from '@/types'
 
 export const publicApi = {
@@ -21,12 +20,6 @@ export const publicApi = {
   },
   courseDetail(id: number) {
     return http.get<ApiResponse<CourseDetail>>(`/public/courses/${id}`)
-  },
-  teachers() {
-    return http.get<ApiResponse<Teacher[]>>('/public/teachers')
-  },
-  teacherDetail(id: number) {
-    return http.get<ApiResponse<Teacher>>(`/public/teachers/${id}`)
   },
   articleCategories() {
     return http.get<ApiResponse<ArticleCategory[]>>('/public/article-categories')

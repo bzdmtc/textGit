@@ -48,7 +48,6 @@ const router = createRouter({
           component: () => import('@/views/public/LearnView.vue'),
           meta: { requiresAuth: true },
         },
-        { path: 'teachers', name: 'teachers', component: () => import('@/views/public/TeacherListView.vue') },
         { path: 'articles', name: 'articles', component: () => import('@/views/public/ArticleListView.vue') },
         { path: 'articles/:id', name: 'article-detail', component: () => import('@/views/public/ArticleDetailView.vue') },
         { path: 'materials', name: 'materials', component: () => import('@/views/public/MaterialListView.vue') },
@@ -192,6 +191,12 @@ const router = createRouter({
           component: () => import('@/views/admin/ChatConsoleView.vue'),
           meta: { requiresAuth: true, priv: { module: 'chat', method: 'service' } },
         },
+        {
+          path: 'ai-settings',
+          name: 'admin-ai-settings',
+          component: () => import('@/views/admin/AiSettingsView.vue'),
+          meta: { requiresAuth: true, priv: { module: 'chat', method: 'settings' } },
+        },
       ],
     },
     {
@@ -211,7 +216,15 @@ router.beforeEach(async (to) => {
   const store = useAuthStore()
   if (to.meta.public) {
     if (store.isLoggedIn && to.path === '/login') {
-      return '/admin/dashboard'
+      if (!store.me) {
+        try {
+          await store.fetchMe()
+        } catch {
+          store.clearSession()
+          return true
+        }
+      }
+      return store.adminHomePath
     }
     return true
   }

@@ -87,6 +87,7 @@ public enum PrivilegeRegistry {
     CHAT_USE("chat", "use", "在线咨询", "VIEW", null, null, 400),
     CHAT_SERVICE("chat", "service", "会话工作台", "VIEW", "/admin/chats", "ChatDotRound", 401),
     CHAT_MANAGE("chat", "manage", "会话管理", "ACTION", null, null, 402),
+    CHAT_SETTINGS("chat", "settings", "智能客服设置", "VIEW", "/admin/ai-settings", "Setting", 403),
 
     PROFILE_EDIT("profile", "edit", "编辑个人资料", "ACTION", null, null, 200);
 
