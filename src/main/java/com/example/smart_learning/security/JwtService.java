@@ -27,7 +27,7 @@ public class JwtService {
         this.accessTtl = accessTtl;
     }
 
-    public String createAccessToken(LoginUser user) {
+    public String createAccessToken(LoginUser user) {  // 第 0 步：生成 access token
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
@@ -42,7 +42,7 @@ public class JwtService {
                 .compact();
     }
 
-    public AccessTokenPayload parseAccessToken(String token) {
+    public AccessTokenPayload parseAccessToken(String token) {  // 第 0 步：验签并解析 JWT
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(key)

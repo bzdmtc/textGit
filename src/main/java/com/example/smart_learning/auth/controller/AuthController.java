@@ -56,7 +56,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+    public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {  // 第 0 步：登录接口，返回 JWT
         throttleService.check("login", clientIp(http), 30, MINUTE);
         return ApiResponse.success(authService.login(request));
     }

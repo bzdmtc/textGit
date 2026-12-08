@@ -37,7 +37,7 @@ export function clearTokens() {
 
 const http = axios.create({ baseURL, timeout: 15000 })
 
-http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+http.interceptors.request.use((config: InternalAxiosRequestConfig) => {  // 第 0 步：统一给 REST 请求加 JWT
   const token = readToken(ACCESS_TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

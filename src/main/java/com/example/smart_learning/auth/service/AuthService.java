@@ -84,7 +84,7 @@ public class AuthService {
     }
 
     @Transactional
-    public TokenResponse login(LoginRequest request) {
+    public TokenResponse login(LoginRequest request) {  // 第 0 步：账号密码登录
         String account = request.account();
         checkLoginCooldown(account);
         // 账号密码登录每次都必须通过图形验证码
@@ -218,7 +218,7 @@ public class AuthService {
         return buildMe(user, loginUser);
     }
 
-    private TokenResponse issueTokens(SysUser user, LoginUser loginUser) {
+    private TokenResponse issueTokens(SysUser user, LoginUser loginUser) {  // 第 0 步：签发 access/refresh token
         String accessToken = jwtService.createAccessToken(loginUser);
         String rawRefresh = UUID.randomUUID().toString().replace("-", "")
                 + UUID.randomUUID().toString().replace("-", "");
