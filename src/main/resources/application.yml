@@ -22,6 +22,10 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 3s
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+    connection-timeout: 2s
+    socket-timeout: 5s
   kafka:
     bootstrap-servers: localhost:9092
     producer:
@@ -41,6 +45,19 @@ spring:
     listener:
       auto-startup: false
 app:
+  search:
+    course-index: sl_course_v1
+    course-alias: sl_course
+    university-index: sl_university_v1
+    university-alias: sl_university
+    demo-index: sl_demo_page_v1
+    sync:
+      topic: search-sync
+    embedding:
+      enabled: ${SEARCH_EMBEDDING_ENABLED:true}
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
+      dims: 1024
   seckill:
     consumer-enabled: ${SECKILL_CONSUMER_ENABLED:true}
   ai:

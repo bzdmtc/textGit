@@ -46,10 +46,6 @@ onMounted(async () => {
           {{ category.name }}
         </el-radio-button>
       </el-radio-group>
-      <div class="search-box">
-        <el-input v-model="filters.keyword" placeholder="搜索文章" clearable @keyup.enter="search" />
-        <el-button type="primary" @click="search">搜索</el-button>
-      </div>
     </div>
 
     <div v-loading="loading" class="article-grid">
@@ -99,16 +95,10 @@ onMounted(async () => {
 
 .filter-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 20px;
+  flex-wrap: wrap;
   margin-bottom: 22px;
-}
-
-.search-box {
-  display: flex;
-  gap: 8px;
-  width: 300px;
 }
 
 .article-grid {

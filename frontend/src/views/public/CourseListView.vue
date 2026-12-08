@@ -80,12 +80,7 @@ onMounted(load)
             {{ stage }}
           </el-radio-button>
         </el-radio-group>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label">搜索</span>
-        <el-input v-model="filters.keyword" placeholder="课程关键词" clearable style="width: 300px" @keyup.enter="search" />
-        <el-button type="primary" @click="search">搜索</el-button>
-        <el-button @click="reset">重置</el-button>
+        <el-button class="reset-action" @click="reset">重置</el-button>
       </div>
     </div>
 
@@ -144,6 +139,10 @@ onMounted(load)
   width: 52px;
   color: #6b7280;
   font-size: 13px;
+}
+
+.reset-action {
+  margin-left: auto;
 }
 
 .course-grid {

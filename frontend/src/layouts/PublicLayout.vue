@@ -1,12 +1,48 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { searchApi, type SuggestItem } from '@/api/search'
 import ChatWidget from '@/components/chat/ChatWidget.vue'
 
 const route = useRoute()
 const router = useRouter()
 const store = useAuthStore()
+
+// 顶部全局搜索框：与搜索结果页保持同步
+const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
+
+watch(
+  () => route.query.q,
+  (value) => {
+    keyword.value = typeof value === 'string' ? value : ''
+  },
+)
+
+async function fetchSuggestions(query: string, callback: (items: Array<{ value: string }>) => void) {
+  if (!query.trim()) {
+    callback([])
+    return
+  }
+  try {
+    const response = await searchApi.suggest({ q: query.trim(), size: 6 })
+    callback((response.data.data as SuggestItem[]).map((item) => ({ value: item.text })))
+  } catch {
+    callback([])
+  }
+}
+
+function submitSearch() {
+  const q = keyword.value.trim()
+  if (!q) return
+  router.push({ path: '/search', query: { q } })
+}
+
+function handleSelect(item: { value: string }) {
+  keyword.value = item.value
+  submitSearch()
+}
 
 const hasAdminMenu = computed(() => store.menus.some((menu) => menu.path.startsWith('/admin')))
 
@@ -51,6 +87,20 @@ async function logout() {
             {{ nav.label }}
           </router-link>
         </nav>
+        <div class="header-search">
+          <el-autocomplete
+            v-model="keyword"
+            :fetch-suggestions="fetchSuggestions"
+            :prefix-icon="Search"
+            :debounce="250"
+            :trigger-on-focus="false"
+            placeholder="搜索感兴趣的课程/院校/内容"
+            clearable
+            value-key="value"
+            @select="handleSelect"
+            @keyup.enter="submitSearch"
+          />
+        </div>
         <div class="header-actions">
           <template v-if="store.isLoggedIn">
             <router-link to="/user?tab=orders" class="admin-link">我的中心</router-link>
@@ -120,7 +170,7 @@ async function logout() {
   padding: 0 24px;
   display: flex;
   align-items: center;
-  gap: 26px;
+  gap: 18px;
 }
 
 .public-brand {
@@ -167,7 +217,7 @@ async function logout() {
 }
 
 .public-nav a {
-  padding: 8px 13px;
+  padding: 8px 11px;
   border-radius: 8px;
   color: #4b5563;
   font-size: 14px;
@@ -188,10 +238,43 @@ async function logout() {
   font-weight: 600;
 }
 
+.header-search {
+  flex: 0 1 240px;
+  min-width: 150px;
+}
+
+.header-search :deep(.el-input__wrapper) {
+  border-radius: 999px;
+  background: #f3f4f6;
+  box-shadow: none;
+  padding: 1px 14px;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.header-search :deep(.el-input__wrapper:hover) {
+  background: #eef0f3;
+}
+
+.header-search :deep(.el-input__wrapper.is-focus) {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--brand) inset;
+}
+
+.header-search :deep(.el-input__inner) {
+  font-size: 13px;
+}
+
+.header-search :deep(.el-input__prefix) {
+  color: var(--text-faint);
+}
+
 .header-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .admin-link {
@@ -294,13 +377,28 @@ async function logout() {
   text-align: right;
 }
 
-@media (max-width: 1240px) {
-  .header-inner {
-    gap: 18px;
+@media (max-width: 1400px) {
+  .header-search {
+    flex-basis: 200px;
   }
 
   .public-nav a {
-    padding: 8px 10px;
+    padding: 8px 9px;
+  }
+}
+
+@media (max-width: 1240px) {
+  .header-inner {
+    gap: 12px;
+  }
+
+  .header-search {
+    flex-basis: 165px;
+    min-width: 130px;
+  }
+
+  .public-nav a {
+    padding: 8px 8px;
   }
 }
 </style>

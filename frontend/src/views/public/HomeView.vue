@@ -14,7 +14,6 @@ const data = ref<HomeData>({
   latestArticles: [],
   universities: [],
 })
-const keyword = ref('')
 const loading = ref(false)
 
 async function load() {
@@ -25,10 +24,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-function search() {
-  router.push({ path: '/courses', query: { keyword: keyword.value || undefined } })
 }
 
 function go(url?: string) {
@@ -56,7 +51,7 @@ onMounted(load)
             @click="banner.linkUrl && router.push(banner.linkUrl)"
           >
             <div class="banner-content">
-              <div class="banner-kicker">智学考研 · 2027 备考季</div>
+              <div class="banner-kicker">智学考研 · 2028 备考季</div>
               <h1>{{ banner.title }}</h1>
               <p>基础、强化、冲刺阶段课程，配套题库与院校数据。</p>
               <div class="banner-actions">
@@ -73,7 +68,7 @@ onMounted(load)
         <el-carousel-item v-if="data.banners.length === 0">
           <div class="banner banner-fallback">
             <div class="banner-content">
-              <div class="banner-kicker">智学考研 · 2027 备考季</div>
+              <div class="banner-kicker">智学考研 · 2028 备考季</div>
               <h1>一站式考研备考平台</h1>
               <p>课程、题库、院校、资料，陪你走到上岸。</p>
               <div class="banner-actions">
@@ -92,23 +87,6 @@ onMounted(load)
 
     <section class="search-band">
       <div class="quick-card">
-        <div class="search-inner">
-          <div>
-            <h2>找到适合你的考研课程</h2>
-            <p>政治 / 英语 / 数学 / 专业课，按阶段精准匹配</p>
-          </div>
-          <div class="search-box">
-            <el-input
-              v-model="keyword"
-              size="large"
-              placeholder="搜索课程，如：政治 强化"
-              clearable
-              @keyup.enter="search"
-            />
-            <el-button type="primary" size="large" @click="search">搜索</el-button>
-          </div>
-        </div>
-
         <div class="feature-row">
           <router-link v-for="item in features" :key="item.path" :to="item.path" class="feature-item">
             <span class="feature-icon">
@@ -144,7 +122,7 @@ onMounted(load)
         </div>
       </div>
       <div class="teacher-grid">
-        <div v-for="teacher in data.teachers" :key="teacher.id" class="teacher-card">
+        <div v-for="teacher in data.teachers.slice(0, 6)" :key="teacher.id" class="teacher-card">
           <div class="teacher-avatar" :style="{ backgroundImage: `url(${teacher.avatar})` }"></div>
           <h3>{{ teacher.name }}</h3>
           <p>{{ teacher.title }}</p>
@@ -329,18 +307,9 @@ onMounted(load)
   overflow: hidden;
 }
 
-.search-inner {
-  padding: 22px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-
 .feature-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
   background: linear-gradient(180deg, #fff, #fbfcfe);
 }
 
@@ -402,24 +371,6 @@ onMounted(load)
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.search-inner h2 {
-  margin: 0 0 6px;
-  font-size: 20px;
-  color: var(--text-strong);
-}
-
-.search-inner p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.search-box {
-  display: flex;
-  gap: 10px;
-  width: 460px;
 }
 
 .section {
@@ -683,10 +634,6 @@ onMounted(load)
   .article-grid,
   .university-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .search-box {
-    width: 380px;
   }
 
   .feature-row {
