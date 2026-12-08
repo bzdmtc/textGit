@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
@@ -103,11 +103,20 @@ async function sendEmail() {
 
 async function afterLogin() {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-  if (redirect) {
-    await router.replace(redirect)
-    return
+  const safeRedirect = redirect.startsWith('/') && !redirect.startsWith('//') && redirect !== '/login'
+    ? redirect
+    : ''
+  const target = safeRedirect || store.adminHomePath || '/'
+  try {
+    await router.replace(target)
+    await nextTick()
+    // 某些浏览器/缓存状态下 replace 会被中断但仍残留登录页，兜底做一次真实跳转。
+    if (router.currentRoute.value.path === '/login') {
+      window.location.replace(target)
+    }
+  } catch {
+    window.location.replace(target)
   }
-  await router.replace(store.adminHomePath)
 }
 
 async function submitAccount() {
