@@ -4,6 +4,7 @@ import { ArrowLeft, ChatDotRound, Close, Promotion } from '@element-plus/icons-v
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import type { ChatContact } from '@/api/chat'
+import { parseUtc } from '@/utils/format'
 
 const auth = useAuthStore()
 const chat = useChatStore()
@@ -100,10 +101,10 @@ function onEnter(event: KeyboardEvent) {
 }
 
 function formatTime(value?: string | null) {
-  if (!value) {
+  const date = parseUtc(value)
+  if (!date) {
     return ''
   }
-  const date = new Date(value)
   const now = new Date()
   const sameDay = date.toDateString() === now.toDateString()
   return sameDay
