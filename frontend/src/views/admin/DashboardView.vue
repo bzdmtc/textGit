@@ -231,11 +231,16 @@ onMounted(load)
           经营数据按北京时间自然日统计，看板查询走主库，与订单/用户数据强一致
         </div>
       </div>
-      <el-radio-group v-model="days" @change="load">
-        <el-radio-button :value="7">近 7 天</el-radio-button>
-        <el-radio-button :value="14">近 14 天</el-radio-button>
-        <el-radio-button :value="30">近 30 天</el-radio-button>
-      </el-radio-group>
+      <div class="header-actions">
+        <router-link to="/admin/performance">
+          <el-button>页面性能看板</el-button>
+        </router-link>
+        <el-radio-group v-model="days" @change="load">
+          <el-radio-button :value="7">近 7 天</el-radio-button>
+          <el-radio-button :value="14">近 14 天</el-radio-button>
+          <el-radio-button :value="30">近 30 天</el-radio-button>
+        </el-radio-group>
+      </div>
     </div>
 
     <el-row :gutter="16">
@@ -375,6 +380,12 @@ onMounted(load)
 </template>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .stat-card {
   min-height: 124px;
 }

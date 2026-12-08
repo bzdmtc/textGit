@@ -114,7 +114,7 @@ onMounted(() => {
       >
         <div class="card-top">
           <div class="logo">
-            <img v-if="university.logoUrl" :src="university.logoUrl" :alt="university.name" />
+            <img v-if="university.logoUrl" :src="university.logoUrl" :alt="university.name" loading="lazy" decoding="async" />
             <span v-else>{{ university.name.slice(0, 1) }}</span>
           </div>
           <div class="card-title">

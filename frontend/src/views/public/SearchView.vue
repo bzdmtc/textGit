@@ -177,7 +177,7 @@ onMounted(() => {
         @click="openItem(item)"
       >
         <div v-if="item.coverUrl" class="cover">
-          <img :src="item.coverUrl" :alt="item.title" />
+          <img :src="item.coverUrl" :alt="item.title" loading="lazy" decoding="async" />
         </div>
         <div class="content">
           <div class="title-row">

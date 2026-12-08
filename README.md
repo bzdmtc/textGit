@@ -371,6 +371,7 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 - 题库考试设计：[docs/practice.md](docs/practice.md)
 - 院校与看板设计：[docs/university-stats.md](docs/university-stats.md)
 - 实时聊天：[docs/实时聊天说明.md](docs/实时聊天说明.md)
+- 页面性能优化与实时聊天全流程：[docs/页面性能优化与实时聊天说明.md](docs/页面性能优化与实时聊天说明.md)
 - 组员拉取与运行（含跨电脑差异）：[docs/组员拉取与运行说明.md](docs/组员拉取与运行说明.md)
 - 后续优化与功能规划：[docs/后续优化与功能规划.md](docs/后续优化与功能规划.md)
 - 2026-11-25 会话记录：[docs/chat-history-2026-11-25.md](docs/chat-history-2026-11-25.md)

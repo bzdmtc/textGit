@@ -187,6 +187,12 @@ const router = createRouter({
           meta: { requiresAuth: true, priv: { module: 'audit', method: 'browse' } },
         },
         {
+          path: 'performance',
+          name: 'admin-performance',
+          component: () => import('@/views/admin/PerformanceView.vue'),
+          meta: { requiresAuth: true, priv: { module: 'admin', method: 'access' } },
+        },
+        {
           path: 'chats',
           name: 'admin-chats',
           component: () => import('@/views/admin/ChatConsoleView.vue'),

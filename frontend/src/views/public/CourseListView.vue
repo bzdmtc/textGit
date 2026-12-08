@@ -8,7 +8,7 @@ import CourseCard from '@/components/CourseCard.vue'
 const route = useRoute()
 const courses = ref<Course[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loading = ref(true)
 const filters = reactive({
   keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
   subject: '',
@@ -84,7 +84,15 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-loading="loading" class="course-grid">
+    <div v-if="loading" class="course-grid">
+      <div v-for="i in 8" :key="'skeleton-' + i" class="course-skeleton">
+        <div class="skeleton-cover"></div>
+        <div class="skeleton-body">
+          <el-skeleton :rows="3" animated />
+        </div>
+      </div>
+    </div>
+    <div v-else class="course-grid">
       <CourseCard v-for="course in courses" :key="course.id" :course="course" />
     </div>
     <el-empty v-if="!loading && courses.length === 0" description="暂无符合条件的课程" />
@@ -150,6 +158,23 @@ onMounted(load)
   grid-template-columns: repeat(4, 1fr);
   gap: 18px;
   min-height: 200px;
+}
+
+.course-skeleton {
+  height: 360px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.skeleton-cover {
+  height: 160px;
+  background: #eef0f3;
+}
+
+.skeleton-body {
+  padding: 16px;
 }
 
 .pagination {

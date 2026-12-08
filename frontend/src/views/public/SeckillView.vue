@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
           :class="phaseOf(activity).toLowerCase()"
         >
           <div class="cover">
-            <img v-if="activity.courseCover" :src="activity.courseCover" :alt="activity.courseTitle" />
+            <img v-if="activity.courseCover" :src="activity.courseCover" :alt="activity.courseTitle" loading="lazy" decoding="async" />
             <div v-else class="cover-placeholder">考研好课</div>
             <span class="phase-badge">{{ phaseText(activity) }}</span>
           </div>

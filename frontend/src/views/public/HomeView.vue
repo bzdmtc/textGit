@@ -14,7 +14,7 @@ const data = ref<HomeData>({
   latestArticles: [],
   universities: [],
 })
-const loading = ref(false)
+const loading = ref(true)
 
 async function load() {
   loading.value = true
@@ -41,7 +41,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div v-loading="loading">
+  <div>
     <section class="hero">
       <el-carousel height="360px" :interval="5000" arrow="hover">
         <el-carousel-item v-for="banner in data.banners" :key="banner.id">
@@ -109,7 +109,15 @@ onMounted(load)
         </div>
         <router-link to="/courses" class="more-link">全部课程 →</router-link>
       </div>
-      <div class="course-grid">
+      <div v-if="loading" class="course-grid">
+        <div v-for="i in 4" :key="'skeleton-' + i" class="course-skeleton">
+          <div class="skeleton-cover"></div>
+          <div class="skeleton-body">
+            <el-skeleton :rows="3" animated />
+          </div>
+        </div>
+      </div>
+      <div v-else class="course-grid">
         <CourseCard v-for="course in data.hotCourses" :key="course.id" :course="course" />
       </div>
     </section>
@@ -121,7 +129,12 @@ onMounted(load)
           <p>多年考研教学经验，讲练结合</p>
         </div>
       </div>
-      <div class="teacher-grid">
+      <div v-if="loading" class="teacher-grid">
+        <div v-for="i in 6" :key="'teacher-skeleton-' + i" class="teacher-skeleton">
+          <el-skeleton :rows="2" animated />
+        </div>
+      </div>
+      <div v-else class="teacher-grid">
         <div v-for="teacher in data.teachers.slice(0, 6)" :key="teacher.id" class="teacher-card">
           <div class="teacher-avatar" :style="{ backgroundImage: `url(${teacher.avatar})` }"></div>
           <h3>{{ teacher.name }}</h3>
@@ -429,6 +442,31 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
+}
+
+.course-skeleton {
+  height: 360px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.skeleton-cover {
+  height: 160px;
+  background: #eef0f3;
+}
+
+.skeleton-body {
+  padding: 16px;
+}
+
+.teacher-skeleton {
+  min-height: 230px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
 }
 
 .teacher-section {
