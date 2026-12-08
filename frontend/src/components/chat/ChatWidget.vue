@@ -48,7 +48,7 @@ watch(
   () => void scrollToBottom(),
 )
 
-function quickAsk(question: string) {
+function quickAsk(question: string) {  // 快捷提问
   input.value = question
   void send()
 }
@@ -81,7 +81,7 @@ async function openConversation(id: number) {
   }
 }
 
-async function send() {
+async function send() {  // 第 5 步：学生点击发送
   const text = input.value.trim()
   if (!text) {
     return

@@ -48,7 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
     return me.value
   }
 
-  async function loginByAccount(account: string, password: string, captcha?: { id: string; code: string }) {
+  async function loginByAccount(account: string, password: string, captcha?: { id: string; code: string }) {  // 第 0 步：登录成功后保存 JWT 和用户信息
     loading.value = true
     try {
       const response = await authApi.login({

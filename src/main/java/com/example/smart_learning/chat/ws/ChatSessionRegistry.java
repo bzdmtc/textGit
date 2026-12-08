@@ -30,7 +30,7 @@ public class ChatSessionRegistry {
         this.objectMapper = objectMapper;
     }
 
-    public void register(Long userId, WebSocketSession session) {
+    public void register(Long userId, WebSocketSession session) {  // 第 4 步：登记本机连接
         sessions.computeIfAbsent(userId, id -> new CopyOnWriteArraySet<>()).add(session);
     }
 
@@ -55,7 +55,7 @@ public class ChatSessionRegistry {
         return set == null ? 0 : set.size();
     }
 
-    public void sendToUser(Long userId, Object payload) {
+    public void sendToUser(Long userId, Object payload) {  // 第 7 步：向本机连接推送
         try {
             sendJsonToUser(userId, objectMapper.writeValueAsString(payload));
         } catch (Exception ex) {

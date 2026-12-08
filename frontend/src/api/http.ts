@@ -23,7 +23,7 @@ export function readToken(key: string): string {
   return ''
 }
 
-export function writeToken(key: string, value: string) {
+export function writeToken(key: string, value: string) {  // 第 0 步：把 JWT 存到当前标签页的 sessionStorage
   window.sessionStorage.setItem(key, value)
   window.localStorage.removeItem(key)
 }

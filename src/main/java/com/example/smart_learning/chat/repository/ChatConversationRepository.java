@@ -24,7 +24,7 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
     Optional<ChatConversation> findFirstByKindAndStudentIdAndStatusNot(
             String kind, Long studentId, String status);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)  // 第 6 步：悲观锁，防止并发抢同一个 seq
     @Query("select c from ChatConversation c where c.id = :id")
     Optional<ChatConversation> findForUpdate(@Param("id") Long id);
 }

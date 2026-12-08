@@ -144,7 +144,7 @@ public class ChatService {
     }
 
     @Transactional
-    public List<ChatDtos.Message> messages(Long userId, Long conversationId, Long beforeSeq, int limit) {
+    public List<ChatDtos.Message> messages(Long userId, Long conversationId, Long beforeSeq, int limit) {  // 第 8/9 步：历史消息分页
         ChatConversation conversation = requireConversation(conversationId);
         assertParticipant(conversation, userId);
         int size = Math.max(1, Math.min(limit, 100));
@@ -161,7 +161,7 @@ public class ChatService {
     }
 
     @Transactional
-    public ChatDtos.Message send(Long userId, ChatDtos.SendMessage request) {
+    public ChatDtos.Message send(Long userId, ChatDtos.SendMessage request) {  // 第 6 步：消息事务：校验、加锁、取 seq、落库
         if (request.conversationId() == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "会话不能为空");
         }
@@ -182,13 +182,13 @@ public class ChatService {
         if (ChatConversation.STATUS_CLOSED.equals(conversation.getStatus())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "会话已关闭，请重新发起咨询");
         }
-        ChatMessage existing = messageRepository
+        ChatMessage existing = messageRepository  // 第 6 步：clientMsgId 查重（幂等）
                 .findByConversationIdAndClientMsgId(conversation.getId(), clientMsgId).orElse(null);
         if (existing != null) {
             return toMessage(existing);
         }
 
-        long seq = conversation.getNextSeq() + 1;
+        long seq = conversation.getNextSeq() + 1;  // 第 6 步：会话内 next_seq 取号
         conversation.setNextSeq(seq);
         Long receiverId = userId.equals(conversation.getStudentId())
                 ? conversation.getPeerUserId() : conversation.getStudentId();
@@ -214,19 +214,19 @@ public class ChatService {
 
         ChatDtos.Message dto = toMessage(message);
         Map<String, Object> event = Map.of("type", "MESSAGE", "message", dto);
-        afterCommit(() -> {
+        afterCommit(() -> {  // 第 7 步：事务提交后推送 MESSAGE
             eventBus.sendToUser(conversation.getStudentId(), event);
             eventBus.sendToUser(conversation.getPeerUserId(), event);
             if (ChatConversation.KIND_SERVICE.equals(conversation.getKind())
                     && userId.equals(conversation.getStudentId())) {
-                chatAiService.replyAsync(conversation.getId(), content);
+                chatAiService.replyAsync(conversation.getId(), content);  // AI 第 1 步：SERVICE 会话触发 AI
             }
         });
         return dto;
     }
 
     @Transactional
-    public void markRead(Long userId, Long conversationId) {
+    public void markRead(Long userId, Long conversationId) {  // 第 8 步：已读清零
         ChatConversation conversation = requireConversation(conversationId);
         assertParticipant(conversation, userId);
         if (userId.equals(conversation.getStudentId())) {

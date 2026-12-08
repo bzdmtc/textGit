@@ -76,7 +76,7 @@ public class ChatAiService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    public void replyAsync(Long conversationId, String question) {
+    public void replyAsync(Long conversationId, String question) {  // AI 第 1 步：异步入口，不阻塞学生发送
         if (conversationId == null || question == null || question.isBlank()) {
             return;
         }
@@ -89,12 +89,12 @@ public class ChatAiService {
         });
     }
 
-    private void reply(Long conversationId, String question) {
+    private void reply(Long conversationId, String question) {  // AI 第 2 步：异步线程显式走主库
         // 异步线程没有请求上下文的 @Master 路由，聊天表也不在从库，显式走主库
         DataSourceContextHolder.master(() -> doReply(conversationId, question));
     }
 
-    private void doReply(Long conversationId, String question) {
+    private void doReply(Long conversationId, String question) {  // AI 第 2 步：真正处理 AI 回复
         ChatConversation conversation = conversationRepository.findById(conversationId).orElse(null);
         if (conversation == null
                 || !ChatConversation.KIND_SERVICE.equals(conversation.getKind())
@@ -102,7 +102,7 @@ public class ChatAiService {
             return;
         }
         Long studentId = conversation.getStudentId();
-        eventBus.sendToUser(studentId, Map.of(
+        eventBus.sendToUser(studentId, Map.of(  // AI 第 6 步：通知前端 AI 正在生成
                 "type", "AI_TYPING", "conversationId", conversationId, "typing", true));
         try {
             LlmSettingsService.RuntimeConfig config = settingsService.resolve();
@@ -110,19 +110,19 @@ public class ChatAiService {
                 persistAndPush(conversationId, "智能客服还没有配置模型 Key，请联系管理员配置后再试。");
                 return;
             }
-            if (!allow(studentId)) {
+            if (!allow(studentId)) {  // AI 第 3 步：Redis 限流
                 persistAndPush(conversationId, "提问有点频繁，请稍等一会儿再问，或先看看课程页面。");
                 return;
             }
             StringBuilder answer = new StringBuilder();
             try {
-                llmClient.stream(new LlmClient.ChatConfig(
+                llmClient.stream(new LlmClient.ChatConfig(  // AI 第 5 步：SSE 流式调用模型
                                 config.baseUrl(), config.apiKey(), config.model(),
                                 config.temperature(), config.maxTokens(), config.timeoutSeconds()),
                         buildContext(), question,
                         delta -> {
                             answer.append(delta);
-                            eventBus.sendToUser(studentId, Map.of(
+                            eventBus.sendToUser(studentId, Map.of(  // AI 第 6 步：推送 AI_DELTA 增量
                                     "type", "AI_DELTA",
                                     "conversationId", conversationId,
                                     "delta", delta));
@@ -136,14 +136,14 @@ public class ChatAiService {
                 persistAndPush(conversationId, "抱歉，智能客服暂时没有生成有效回答，请稍后再试。");
                 return;
             }
-            persistAndPush(conversationId, answer.toString());
+            persistAndPush(conversationId, answer.toString());  // AI 第 7 步：完整回答落库并推送
         } finally {
-            eventBus.sendToUser(studentId, Map.of(
+            eventBus.sendToUser(studentId, Map.of(  // AI 第 6 步：关闭“正在输入”
                     "type", "AI_TYPING", "conversationId", conversationId, "typing", false));
         }
     }
 
-    private boolean allow(Long userId) {
+    private boolean allow(Long userId) {  // AI 第 3 步：10 分钟 20 次限流
         String key = "chat:ai:rate:" + userId;
         Long count = redis.opsForValue().increment(key);
         if (count != null && count == 1L) {
@@ -157,7 +157,7 @@ public class ChatAiService {
         return value.length() > 1000 ? value.substring(0, 1000) : value;
     }
 
-    private String buildContext() {
+    private String buildContext() {  // AI 第 4 步：拼课程/老师上下文（缓存 60 秒）
         long now = System.currentTimeMillis();
         if (cachedContext != null && now < contextExpiresAt) {
             return cachedContext;
@@ -208,7 +208,7 @@ public class ChatAiService {
         }
     }
 
-    private void persistAndPush(Long conversationId, String answer) {
+    private void persistAndPush(Long conversationId, String answer) {  // AI 第 7 步：保存最终回答，事务内取 seq
         String content = answer.length() > 4000 ? answer.substring(0, 4000) : answer;
         AiReply aiReply = transactionTemplate.execute(status -> {
             ChatConversation conversation = conversationRepository.findForUpdate(conversationId).orElse(null);
@@ -248,7 +248,7 @@ public class ChatAiService {
         });
 
         if (aiReply != null) {
-            eventBus.sendToUser(aiReply.studentId(), Map.of("type", "MESSAGE", "message", aiReply.message()));
+            eventBus.sendToUser(aiReply.studentId(), Map.of("type", "MESSAGE", "message", aiReply.message()));  // AI 第 7 步：推送最终 MESSAGE
         }
     }
 

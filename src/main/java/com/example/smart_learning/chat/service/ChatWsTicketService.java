@@ -36,13 +36,13 @@ public class ChatWsTicketService {
         this.redis = redis;
     }
 
-    public String issue(Long userId) {
+    public String issue(Long userId) {  // 第 2 步：生成 60 秒一次性 ticket
         String ticket = UUID.randomUUID().toString().replace("-", "");
         redis.opsForValue().set(KEY + ticket, String.valueOf(userId), TTL);
         return ticket;
     }
 
-    public Long consume(String ticket) {
+    public Long consume(String ticket) {  // 第 3 步：握手时原子消费 ticket
         if (ticket == null || ticket.isBlank()) {
             return null;
         }
