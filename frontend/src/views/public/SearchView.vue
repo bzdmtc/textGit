@@ -127,7 +127,10 @@ onMounted(() => {
   <div class="search-page">
     <section class="search-hero">
       <h1>搜索课程与院校</h1>
-      <p>支持中文分词、拼音联想与关键词高亮</p>
+      <p>
+        支持中文分词、拼音联想与关键词高亮
+        <router-link to="/search/deep-page" class="deep-link">深分页实验 →</router-link>
+      </p>
       <div class="search-box">
         <el-autocomplete
           v-model="keyword"
@@ -237,6 +240,12 @@ onMounted(() => {
 .search-hero p {
   margin: 0 0 24px;
   color: var(--text-secondary);
+}
+
+.deep-link {
+  margin-left: 10px;
+  color: var(--brand);
+  font-size: 13px;
 }
 
 .search-box {

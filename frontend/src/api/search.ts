@@ -30,11 +30,31 @@ export interface SuggestItem {
   text: string
 }
 
+export interface DeepPageItem {
+  id: number
+  title: string
+  category: string
+  content: string
+}
+
+export interface DeepPageResult {
+  mode: string
+  afterId: number
+  size: number
+  tookMs: number
+  note: string
+  items: DeepPageItem[]
+}
+
 export const searchApi = {
   search(params: { q: string; type?: string; page?: number; size?: number; semantic?: boolean }) {
     return http.get<ApiResponse<SearchResult>>('/public/search', { params })
   },
   suggest(params: { q: string; type?: string; size?: number }) {
     return http.get<ApiResponse<SuggestItem[]>>('/public/search/suggest', { params })
+  },
+  // 深分页实验：mode 支持 range / search_after / from
+  deepPage(params: { afterId: number; size: number; mode: string }) {
+    return http.get<ApiResponse<DeepPageResult>>('/public/search/demo/deep-page', { params })
   },
 }
