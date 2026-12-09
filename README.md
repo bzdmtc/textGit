@@ -56,7 +56,7 @@
 
 - 后端：Spring Boot 4.2.0、Java 17、Spring Security 7、Spring Data JPA、Flyway、SQL Server 2025
 - 前端：Vue 3、Vite、TypeScript、Element Plus、Pinia、Vue Router、Axios
-- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列）
+- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列）、Elasticsearch 9.5.7（课程/院校搜索、IK 中文分词、拼音检索、语义搜索）
 
 > 时间约定：数据库 `DATETIME2` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 被二次时区换算导致 SQL 时间比较错位。前端展示时统一转为本地时间。
 
@@ -67,6 +67,7 @@
 - SQL Server 2025（本机实例 `localhost:1433`）
 - Redis 7+（`docker compose up -d redis`，映射本机 `6380`；开发默认密码 `pass4Redis`，生产环境请用环境变量覆盖）
 - Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单必需）
+- Elasticsearch 9.5.7（`docker compose up -d elasticsearch`，自定义镜像已内置 IK 中文分词与拼音插件，映射本机 `9200`）
 
 ## 本地私有配置
 
@@ -127,13 +128,14 @@ sqlcmd -S localhost -E -C -Q "RESTORE DATABASE smart_learning_read FROM DISK=N'C
 
 ## 启动
 
-秒杀需要 Redis 与 Kafka；首次使用先启动中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
+秒杀需要 Redis 与 Kafka，搜索需要 Elasticsearch；首次使用先启动全部中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
 
 ```bash
 docker compose up -d
 ```
 
 Redis 映射到本机 `6380`（与 6379 上的其他 Redis 实例隔离），密码为 `pass4Redis`。
+Elasticsearch 首次启动约 30–60 秒，`docker compose ps` 显示 `healthy` 后再启动后端；索引为空时后端会自动从主库全量重建。
 
 后端：
 

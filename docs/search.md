@@ -26,19 +26,18 @@ com.example.smart_learning.search
 
 ## 3. 环境
 
-- Elasticsearch **9.5.7**（WSL Ubuntu 解包 deb 运行，见 `scripts/run-es-wsl.sh`）
-- 插件：`analysis-ik 9.5.7`、`analysis-pinyin 9.5.7`（`docker/elasticsearch/plugins/`）
-- ES 内存：4GB heap；数据在 WSL 文件系统
+- Elasticsearch **9.5.7**（Docker，`docker compose up -d elasticsearch`）
+- 插件：`analysis-ik 9.5.7`、`analysis-pinyin 9.5.7`，已烘焙进自定义镜像（`docker/elasticsearch/Dockerfile`）
+- ES 内存：容器 `-Xms2g -Xmx2g`；数据在 Docker 卷 `esdata`
 - 后端：`spring.elasticsearch.uris=http://localhost:9200`
+- 启动顺序：`docker compose ps` 看到 ES 为 `healthy` 后再启动后端；索引为空时后端启动会自动从主库全量重建
 
-Docker 镜像下载过慢时的备选方案（当前采用）：
+ES 统一通过 Docker 提供。若目标机器无法访问 Docker Hub，可在有网络的机器上离线导出/导入镜像：
 
 ```bash
-wsl -d Ubuntu -e bash /mnt/c/Users/qingq/Desktop/smart_learing/scripts/run-es-wsl.sh
+docker save smart_learing-elasticsearch:latest -o es-image.tar
+docker load -i es-image.tar
 ```
-
-Docker Compose 方案保留在 `docker-compose.yml` 与 `docker/elasticsearch/Dockerfile`，
-网络条件允许时可直接 `docker compose up -d elasticsearch`。
 
 ## 4. 索引设计
 
@@ -118,11 +117,10 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 
 ## 7. 深分页实验
 
-造数（1000 万条，约 1GB 索引）：
+造数（1000 万条，约 1GB 索引）。脚本只依赖 Python 标准库，Windows、WSL、Linux 均可运行，前提是 ES 已由 Docker 启动：
 
 ```bash
-wsl -d Ubuntu -e python3 /mnt/c/Users/qingq/Desktop/smart_learing/scripts/seed-demo-es.py \
-  --count 10000000 --threads 4 --batch 5000
+python scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
 ```
 
 取第 410 万条之后的 10 条：
@@ -171,8 +169,8 @@ curl "http://localhost:8080/api/v1/public/search?q=适合零基础数学的课&t
 ## 9. 本地启动顺序
 
 ```bash
-# 1) Elasticsearch（WSL，首次会下载约 800MB deb）
-wsl -d Ubuntu -e bash /mnt/c/Users/qingq/Desktop/smart_learing/scripts/run-es-wsl.sh
+# 1) 中间件（Elasticsearch、Redis、Kafka，Docker）
+docker compose up -d
 
 # 2) bge-m3 embedding 服务（Windows，端口 11434）
 scripts\start-embedding.bat

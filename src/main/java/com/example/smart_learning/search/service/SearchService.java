@@ -45,6 +45,12 @@ public class SearchService {
     /** 关键词直接出现在标题/名称中时额外加权，避免仅简介提及的结果挤掉真正的目标。 */
     private static final double COURSE_TITLE_HIT_BOOST = 1.1D;
     private static final double UNIVERSITY_NAME_HIT_BOOST = 1.4D;
+    /**
+     * 拼音纠错候选与输入的最小字面重合度。
+     * 拼音分词会保留首字母 token（k、y 等），仅靠单个字母命中就能召回无关标题；
+     * 同音错字通常只差一两个字，重合度不应低于 50%，低于该值的候选直接丢弃。
+     */
+    private static final double MIN_CORRECTION_COVERAGE = 0.5D;
     private static final String HIGHLIGHT_PRE = "<em class=\"hl\">";
     private static final String HIGHLIGHT_POST = "</em>";
 
@@ -188,10 +194,10 @@ public class SearchService {
             return null;
         }
         CorrectionDto course = type.equals("course") || type.equals("all")
-                ? pinyinCorrectionOfCourse(keyword)
+                ? plausibleCorrection(keyword, pinyinCorrectionOfCourse(keyword))
                 : null;
         CorrectionDto university = type.equals("university") || type.equals("all")
-                ? pinyinCorrectionOfUniversity(keyword)
+                ? plausibleCorrection(keyword, pinyinCorrectionOfUniversity(keyword))
                 : null;
         if (course == null) {
             return university;
@@ -207,8 +213,22 @@ public class SearchService {
     }
 
     /**
+     * 丢弃字面重合度过低的纠错候选。
+     * 例如搜“考研”时拼音 token “y” 可能命中“哈尔滨工业大学”，
+     * 但两者没有一个汉字相同，不应作为纠错建议。
+     */
+    private CorrectionDto plausibleCorrection(String keyword, CorrectionDto correction) {
+        if (correction == null) {
+            return null;
+        }
+        return charCoverage(keyword, correction.corrected()) >= MIN_CORRECTION_COVERAGE
+                ? correction
+                : null;
+    }
+
+    /**
      * 关键词中有多少比例的字符出现在候选标题/名称里。
-     * 用于在多个拼音纠错候选中挑选字面更接近的一个。
+     * 用于拒绝字面无关的拼音候选，并在多个纠错候选中挑选字面更接近的一个。
      */
     private double charCoverage(String keyword, String candidate) {
         if (candidate == null || candidate.isEmpty()) {
