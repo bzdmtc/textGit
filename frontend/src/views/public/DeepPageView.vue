@@ -5,6 +5,8 @@ import { searchApi, type DeepPageResult } from '@/api/search'
 // 默认位置取 1000 万条演示数据的中部，确保 from+size 必然超过 10000 窗口限制
 const afterId = ref(4100000)
 const size = ref(10)
+// 默认带全文关键词：模拟“全文检索命中后，再取 410 万后的 10 条”
+const keyword = ref('考研')
 const loading = ref(false)
 const runs = ref<DeepPageResult[]>([])
 
@@ -37,6 +39,7 @@ async function runAll() {
         afterId: afterId.value,
         size: size.value,
         mode: mode.value,
+        q: keyword.value.trim(),
       })
       runs.value.push(response.data.data)
     }
@@ -51,9 +54,18 @@ async function runAll() {
     <section class="hero">
       <router-link to="/search" class="back">← 返回搜索</router-link>
       <h1>深分页实验</h1>
-      <p><code>sl_demo_page_v1</code> · 1000 万条演示数据</p>
+      <p><code>sl_demo_page_v1</code> · 1000 万条演示数据 · 全文检索 + 深分页</p>
 
       <div class="controls">
+        <label>
+          <span>全文关键词 q</span>
+          <el-input
+            v-model="keyword"
+            clearable
+            placeholder="留空只看 id 游标对比"
+            style="width: 220px"
+          />
+        </label>
         <label>
           <span>起始位置 afterId</span>
           <el-input-number v-model="afterId" :min="0" :step="100000" controls-position="right" />
@@ -96,7 +108,9 @@ async function runAll() {
           <div class="count">{{ run.items.length }} 条</div>
         </div>
 
-        <p class="note">{{ run.note }}</p>
+        <p class="note">
+          {{ run.keyword ? `全文关键词：${run.keyword} · ` : '未指定关键词（match_all）· ' }}{{ run.note }}
+        </p>
 
         <ol v-if="run.items.length" class="items">
           <li v-for="item in run.items.slice(0, 5)" :key="item.id">

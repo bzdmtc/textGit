@@ -39,6 +39,7 @@ export interface DeepPageItem {
 
 export interface DeepPageResult {
   mode: string
+  keyword: string
   afterId: number
   size: number
   tookMs: number
@@ -54,7 +55,8 @@ export const searchApi = {
     return http.get<ApiResponse<SuggestItem[]>>('/public/search/suggest', { params })
   },
   // 深分页实验：mode 支持 range / search_after / from
-  deepPage(params: { afterId: number; size: number; mode: string }) {
+  // q 非空时先做标题/正文全文检索，再按 id 深翻页
+  deepPage(params: { afterId: number; size: number; mode: string; q?: string }) {
     return http.get<ApiResponse<DeepPageResult>>('/public/search/demo/deep-page', { params })
   },
 }

@@ -50,12 +50,13 @@ public class PublicSearchController {
     }
 
     /**
-     * 深分页实验接口：mode=range / search_after / from。
+     * 深分页实验接口：mode=range / search_after / from；q 非空时先做标题/正文全文检索。
      */
     @GetMapping("/demo/deep-page")
     public ApiResponse<DeepPageResult> deepPage(@RequestParam(defaultValue = "4100000") long afterId,
                                                 @RequestParam(defaultValue = "10") int size,
-                                                @RequestParam(defaultValue = "range") String mode) {
-        return ApiResponse.success(deepPageService.deepPage(afterId, size, mode));
+                                                @RequestParam(defaultValue = "range") String mode,
+                                                @RequestParam(name = "q", required = false) String q) {
+        return ApiResponse.success(deepPageService.deepPage(afterId, size, mode, q));
     }
 }

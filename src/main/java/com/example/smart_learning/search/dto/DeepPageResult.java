@@ -6,6 +6,7 @@ import java.util.List;
 
 public record DeepPageResult(
         String mode,
+        String keyword,
         long afterId,
         int size,
         long tookMs,

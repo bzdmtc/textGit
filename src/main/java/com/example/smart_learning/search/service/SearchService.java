@@ -30,8 +30,8 @@ import java.util.Map;
 
 /**
  * 课程/院校统一搜索入口。
- * 一期能力：BM25 全文检索 + IK 中文分词 + 高亮 + 状态过滤 + 深分页保护。
- * 联想、拼音纠错、语义检索在后续步骤接入。
+ * 当前能力：BM25 全文检索 + IK 中文分词 + 高亮 + 状态过滤 + 拼音纠错 + 语义 kNN。
+ * 深分页实验入口在 DeepPageService。
  */
 @Service
 public class SearchService {
