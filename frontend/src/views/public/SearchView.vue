@@ -229,6 +229,12 @@ onMounted(() => {
   min-height: 70vh;
 }
 
+.deep-link {
+  margin-left: 10px;
+  color: var(--brand);
+  font-size: 13px;
+}
+
 .search-box {
   display: flex;
   gap: 12px;

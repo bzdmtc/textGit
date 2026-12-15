@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { publicApi } from '@/api/public'
 import { couponApi, orderApi } from '@/api/trade'
 import type { CourseDetail, OrderPreview, UserCoupon } from '@/types'
+import { parseUtc } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,8 +27,10 @@ const applicableCoupons = computed(() => {
     if (coupon.status !== 'UNUSED') return false
     if (coupon.subject && coupon.subject !== course.subject) return false
     if (Number(coupon.minAmount) > Number(course.price)) return false
-    if (new Date(coupon.startAt).getTime() > now) return false
-    if (new Date(coupon.endAt).getTime() < now) return false
+    const start = parseUtc(coupon.startAt)
+    if (start && start.getTime() > now) return false
+    const end = parseUtc(coupon.endAt)
+    if (end && end.getTime() < now) return false
     return true
   })
 })

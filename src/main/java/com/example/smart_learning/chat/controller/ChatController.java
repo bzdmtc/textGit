@@ -69,7 +69,7 @@ public class ChatController {
         return ApiResponse.success(chatService.unreadTotal(SecurityUtils.currentUserId()));
     }
 
-    @PostMapping("/ws-ticket")
+    @PostMapping("/ws-ticket")  // 第 2 步：签发 WebSocket ticket
     public ApiResponse<ChatDtos.Ticket> wsTicket() {
         Long userId = SecurityUtils.currentUserId();
         return ApiResponse.success(new ChatDtos.Ticket(ticketService.issue(userId), 60));

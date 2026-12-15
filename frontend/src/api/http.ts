@@ -23,7 +23,7 @@ export function readToken(key: string): string {
   return ''
 }
 
-export function writeToken(key: string, value: string) {
+export function writeToken(key: string, value: string) {  // 第 0 步：把 JWT 存到当前标签页的 sessionStorage
   window.sessionStorage.setItem(key, value)
   window.localStorage.removeItem(key)
 }
@@ -37,7 +37,7 @@ export function clearTokens() {
 
 const http = axios.create({ baseURL, timeout: 15000 })
 
-http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+http.interceptors.request.use((config: InternalAxiosRequestConfig) => {  // 第 0 步：统一给 REST 请求加 JWT
   const token = readToken(ACCESS_TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

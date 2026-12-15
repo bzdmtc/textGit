@@ -8,7 +8,7 @@ const chat = useChatStore()
 
 onMounted(() => {
   if (auth.isLoggedIn) {
-    void chat.init()
+    void chat.init()  // 第 1 步（打开窗口）：登录后初始化聊天
   }
 })
 
@@ -16,7 +16,7 @@ watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
     if (loggedIn) {
-      void chat.init()
+      void chat.init()  // 第 1 步（窗口加载）：登录后重新初始化聊天
     } else {
       chat.reset()
     }

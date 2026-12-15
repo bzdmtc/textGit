@@ -37,7 +37,7 @@ public class ChatHandshakeInterceptor implements HandshakeInterceptor {
     }
 
     @Override
-    public boolean beforeHandshake(ServerHttpRequest request,
+    public boolean beforeHandshake(ServerHttpRequest request,  // 第 3 步：握手验票，换出 userId
                                    ServerHttpResponse response,
                                    WebSocketHandler wsHandler,
                                    Map<String, Object> attributes) {

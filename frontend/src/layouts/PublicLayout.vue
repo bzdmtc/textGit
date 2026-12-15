@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { searchApi, type SuggestItem } from '@/api/search'
-import ChatWidget from '@/components/chat/ChatWidget.vue'
+const ChatWidget = defineAsyncComponent(() => import('@/components/chat/ChatWidget.vue'))
 
 const route = useRoute()
 const router = useRouter()

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """深分页实验造数脚本：向本地 Elasticsearch 写入 N 条模拟数据。
 
-用法（WSL 或 Linux）：
-  python3 scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
+用法（Windows、WSL 或 Linux 均可）：
+  python scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
 
 只依赖 Python 标准库，不占用后端登录态。
 """

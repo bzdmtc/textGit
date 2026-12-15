@@ -26,19 +26,18 @@ com.example.smart_learning.search
 
 ## 3. 环境
 
-- Elasticsearch **9.5.7**（WSL Ubuntu 解包 deb 运行，见 `scripts/run-es-wsl.sh`）
-- 插件：`analysis-ik 9.5.7`、`analysis-pinyin 9.5.7`（`docker/elasticsearch/plugins/`）
-- ES 内存：4GB heap；数据在 WSL 文件系统
+- Elasticsearch **9.5.7**（Docker，`docker compose up -d elasticsearch`）
+- 插件：`analysis-ik 9.5.7`、`analysis-pinyin 9.5.7`，已烘焙进自定义镜像（`docker/elasticsearch/Dockerfile`）
+- ES 内存：容器 `-Xms2g -Xmx2g`；数据在 Docker 卷 `esdata`
 - 后端：`spring.elasticsearch.uris=http://localhost:9200`
+- 启动顺序：`docker compose ps` 看到 ES 为 `healthy` 后再启动后端；索引为空时后端启动会自动从主库全量重建
 
-Docker 镜像下载过慢时的备选方案（当前采用）：
+ES 统一通过 Docker 提供。若目标机器无法访问 Docker Hub，可在有网络的机器上离线导出/导入镜像：
 
 ```bash
-wsl -d Ubuntu -e bash /mnt/c/Users/qingq/Desktop/smart_learing/scripts/run-es-wsl.sh
+docker save smart_learing-elasticsearch:latest -o es-image.tar
+docker load -i es-image.tar
 ```
-
-Docker Compose 方案保留在 `docker-compose.yml` 与 `docker/elasticsearch/Dockerfile`，
-网络条件允许时可直接 `docker compose up -d elasticsearch`。
 
 ## 4. 索引设计
 
@@ -65,7 +64,7 @@ mapping 文件：`src/main/resources/search/*.json`。
 ```
 GET /api/v1/public/search?q=考研英语&type=all|course|university&page=1&size=10
 GET /api/v1/public/search/suggest?q=考&type=all&size=8
-GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=range|search_after|from
+GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=range|search_after|from&q=考研英语
 ```
 
 后台接口（需要 course/edit、university/edit 权限）：
@@ -118,28 +117,30 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 
 ## 7. 深分页实验
 
-造数（1000 万条，约 1GB 索引）：
+造数（1000 万条，约 1GB 索引）。脚本只依赖 Python 标准库，Windows、WSL、Linux 均可运行，前提是 ES 已由 Docker 启动：
 
 ```bash
-wsl -d Ubuntu -e python3 /mnt/c/Users/qingq/Desktop/smart_learing/scripts/seed-demo-es.py \
-  --count 10000000 --threads 4 --batch 5000
+python scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
 ```
 
-取第 410 万条之后的 10 条：
+取第 410 万条之后的 10 条（全文检索 + 深分页）：
 
 ```bash
-curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=range"
+curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=search_after&q=%E8%80%83%E7%A0%94%E8%8B%B1%E8%AF%AD"
 ```
+
+`q` 非空时，三种模式都会先在 `title` / `content` 上做 `multi_match` 全文检索，再按 id 做深翻页；`q` 为空时保留原来的 `match_all` / id 对照实验。前端 `/search/deep-page` 默认带 `q=考研`，可在页面清空做纯游标对比。
 
 三种模式对比：
 
 | mode | 原理 | 结果 |
 |---|---|---|
-| `range` | `id > 4100000` + 按 id 升序取 10 条 | 毫秒级，等价“按主键定位第 N 条之后” |
-| `search_after` | 游标翻页，排序值作下一页游标 | 每页开销恒定，不能随机跳页 |
-| `from` | `from=4100000&size=10` | 默认 `max_result_window=10000` 直接报错；调大后协调节点归并成本极高 |
+| `range` | `id > 4100000` + 按 id 升序取 10 条；`q` 非空时先做全文过滤 | 毫秒级，等价“按主键定位第 N 条之后” |
+| `search_after` | 游标翻页，排序值作下一页游标；`q` 非空时先做全文过滤 | 每页开销恒定，不能随机跳页 |
+| `from` | `from=4100000&size=10`；`q` 非空时先做全文过滤 | 默认 `max_result_window=10000` 直接报错；调大后协调节点归并成本极高 |
 
-> 注意：`range` 方案要求排序键连续、可比较；产品若需要“跳页”必须限制页深或改游标。
+> 注意：`range` 方案要求排序键连续、可比较；产品若需要“跳页”必须限制页深或改游标。  
+> 2026-12-14 新增 `q` 全文过滤参数；本轮因本机 Elasticsearch 未启动，未重新跑 1000 万真实耗时，启动 ES 后需按上面的 curl 再验收一次。
 
 ## 8. 语义搜索
 
@@ -171,8 +172,8 @@ curl "http://localhost:8080/api/v1/public/search?q=适合零基础数学的课&t
 ## 9. 本地启动顺序
 
 ```bash
-# 1) Elasticsearch（WSL，首次会下载约 800MB deb）
-wsl -d Ubuntu -e bash /mnt/c/Users/qingq/Desktop/smart_learing/scripts/run-es-wsl.sh
+# 1) 中间件（Elasticsearch、Redis、Kafka，Docker）
+docker compose up -d
 
 # 2) bge-m3 embedding 服务（Windows，端口 11434）
 scripts\start-embedding.bat
@@ -209,7 +210,8 @@ cd frontend && npm run dev
 
 - 公开搜索只覆盖课程、院校；文章/资料/讲师/题目未接入；
 - 联想未做 Redis 热词缓存与独立限流，高 QPS 场景需补；
-- 语义搜索未完成；
+- 语义搜索已实现（bge-m3 embedding + kNN + BM25 降级），但尚未做系统化的召回率/延迟评测；
+- 深分页的 `q` 模式目前按 id 排序（不是按相关度排序）；若要对相关度做深分页，需要 PIT + `search_after`；
 - 1000 万实验数据独立索引，演示完可删除：
 
 ```bash

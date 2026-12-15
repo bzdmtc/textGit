@@ -47,7 +47,23 @@ const iconMap: Record<string, unknown> = {
   DataAnalysis,
 }
 
-const adminMenus = computed(() => store.menus.filter((menu) => menu.path.startsWith('/admin')))
+const adminMenus = computed(() => {
+  const menus = store.menus.filter((menu) => menu.path.startsWith('/admin'))
+  if (store.hasPriv('admin', 'access') && !menus.some((menu) => menu.path === '/admin/performance')) {
+    return [
+      ...menus,
+      {
+        module: 'admin',
+        method: 'access',
+        name: '页面性能看板',
+        path: '/admin/performance',
+        icon: 'DataAnalysis',
+        sort: 999,
+      },
+    ]
+  }
+  return menus
+})
 
 const currentTitle = computed(() => {
   const item = adminMenus.value.find((menu) => menu.path === route.path)

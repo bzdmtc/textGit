@@ -28,18 +28,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String header = request.getHeader("Authorization");
+        String header = request.getHeader("Authorization");  // 第 0 步：从 Authorization 取 JWT
         if (StringUtils.hasText(header) && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             try {
-                JwtService.AccessTokenPayload payload = jwtService.parseAccessToken(token);
+                JwtService.AccessTokenPayload payload = jwtService.parseAccessToken(token);  // 第 0 步：验签
                 if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                    LoginUser user = userDetailsService.loadById(payload.userId());
+                    LoginUser user = userDetailsService.loadById(payload.userId());  // 第 0 步：按 userId 加载用户
                     if (user.isEnabled()) {
                         UsernamePasswordAuthenticationToken authentication =
                                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                        SecurityContextHolder.getContext().setAuthentication(authentication);  // 第 0 步：写入当前登录用户
                     }
                 }
             } catch (JwtException | IllegalArgumentException ignored) {

@@ -1,3 +1,4 @@
+//先登录，拿到“身份证”,[登录状态]
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
@@ -26,7 +27,7 @@ export const useAuthStore = defineStore('auth', () => {
     return menu?.path || '/'
   })
 
-  function setSession(data: TokenResponse) {
+  function setSession(data: TokenResponse) {  // 第 0 步：登录成功后保存 token 和用户信息
     accessToken.value = data.accessToken
     refreshToken.value = data.refreshToken
     me.value = data.me
@@ -48,7 +49,7 @@ export const useAuthStore = defineStore('auth', () => {
     return me.value
   }
 
-  async function loginByAccount(account: string, password: string, captcha?: { id: string; code: string }) {
+  async function loginByAccount(account: string, password: string, captcha?: { id: string; code: string }) {  // 第 0 步：登录成功后保存 JWT 和用户信息
     loading.value = true
     try {
       const response = await authApi.login({

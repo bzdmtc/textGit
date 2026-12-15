@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ChatDotRound, Promotion, Refresh } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
+import { parseUtc } from '@/utils/format'
 
 const auth = useAuthStore()
 const chat = useChatStore()
@@ -71,10 +72,10 @@ async function closeConversation(id: number) {
 }
 
 function formatTime(value?: string | null) {
-  if (!value) {
+  const date = parseUtc(value)
+  if (!date) {
     return ''
   }
-  const date = new Date(value)
   return date.toLocaleString('zh-CN', {
     month: '2-digit',
     day: '2-digit',

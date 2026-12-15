@@ -97,7 +97,7 @@ export const chatApi = {
   markRead(conversationId: number) {
     return http.post<ApiResponse<void>>(`/chat/conversations/${conversationId}/read`)
   },
-  send(payload: {
+  send(payload: {  // 第 5 步：REST 兜底发送
     conversationId: number
     clientMsgId: string
     content: string
@@ -108,7 +108,7 @@ export const chatApi = {
   unread() {
     return http.get<ApiResponse<number>>('/chat/unread-count')
   },
-  wsTicket() {
+  wsTicket() {  // 第 2 步：换一次性 WebSocket ticket
     return http.post<ApiResponse<WsTicket>>('/chat/ws-ticket')
   },
   close(conversationId: number) {

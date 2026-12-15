@@ -46,7 +46,7 @@ export const useChatStore = defineStore('chat', () => {
     return contacts.value.find((item) => item.userId === userId)?.online ?? false
   }
 
-  async function init() {
+  async function init() {  // 第 1 步：加载联系人和会话，准备连接
     if (initPromise) {
       return initPromise
     }
@@ -72,7 +72,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  async function loadContacts() {
+  async function loadContacts() {  // 第 1 步：加载联系人
     const [teachers, service] = await Promise.all([
       chatApi.contacts('TEACHER'),
       chatApi.contacts('SERVICE'),
@@ -83,7 +83,7 @@ export const useChatStore = defineStore('chat', () => {
     })
   }
 
-  async function loadConversations() {
+  async function loadConversations() {  // 第 1 步：加载历史会话
     const response = await chatApi.conversations()
     conversations.value = response.data.data
     conversations.value.forEach((item) => {
@@ -99,7 +99,7 @@ export const useChatStore = defineStore('chat', () => {
     messages[conversationId] = [...response.data.data].sort((a, b) => a.seq - b.seq)
   }
 
-  function connect() {
+  function connect() {  // 第 2/3 步：换 ticket 并建立 WebSocket
     if (!auth.isLoggedIn) {
       return
     }
@@ -139,7 +139,7 @@ export const useChatStore = defineStore('chat', () => {
       .catch(() => scheduleReconnect())
   }
 
-  function scheduleReconnect() {
+  function scheduleReconnect() {  // 第 9 步：断线重连
     if (reconnectTimer || !auth.isLoggedIn) {
       return
     }
@@ -149,7 +149,7 @@ export const useChatStore = defineStore('chat', () => {
     }, 3000)
   }
 
-  function startHeartbeat() {
+  function startHeartbeat() {  // 第 9 步：25 秒心跳
     stopHeartbeat()
     heartbeatTimer = window.setInterval(() => {
       if (socket?.readyState === WebSocket.OPEN) {
@@ -165,7 +165,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  function handleEvent(data: Record<string, unknown>) {
+  function handleEvent(data: Record<string, unknown>) {  // 第 8 步：按类型处理消息/在线/AI 事件
     const type = data.type as string
     if (type === 'MESSAGE' && data.message) {
       handleIncoming(data.message as ChatMessage)
@@ -212,7 +212,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  function handleIncoming(message: ChatMessage) {
+  function handleIncoming(message: ChatMessage) {  // 第 8 步：收到 MESSAGE，按 seq 排序
     if (message.senderId === auth.me?.user.id) {
       return
     }
@@ -241,7 +241,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  function handleAck(clientMsgId: string, message: ChatMessage) {
+  function handleAck(clientMsgId: string, message: ChatMessage) {  // 第 7 步：收到 ACK，替换发送中消息
     const list = messages[message.conversationId] || []
     const index = list.findIndex((item) => item.clientMsgId === clientMsgId)
     if (index >= 0) {
@@ -289,7 +289,7 @@ export const useChatStore = defineStore('chat', () => {
     return conversation
   }
 
-  async function send(content: string) {
+  async function send(content: string) {  // 第 5 步：乐观显示，WS 发送，断线走 REST
     const conversation = activeConversation.value
     const text = content.trim()
     if (!conversation || !text) {
@@ -299,7 +299,7 @@ export const useChatStore = defineStore('chat', () => {
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(16).slice(2)}`
-    const optimistic: ChatMessage = {
+    const optimistic: ChatMessage = {  // 第 5 步：先插入“发送中”的乐观消息
       id: 0,
       conversationId: conversation.id,
       senderId: auth.me?.user.id || 0,
@@ -315,7 +315,7 @@ export const useChatStore = defineStore('chat', () => {
     conversation.lastMessage = text
     conversation.lastMessageAt = optimistic.createdAt
 
-    if (socket?.readyState === WebSocket.OPEN) {
+    if (socket?.readyState === WebSocket.OPEN) {  // 第 5 步：WebSocket 发送 SEND
       socket.send(
         JSON.stringify({
           type: 'SEND',
@@ -328,7 +328,7 @@ export const useChatStore = defineStore('chat', () => {
       return
     }
 
-    // WebSocket 暂时断开时退回 REST，保证消息不丢。
+    // 第 5 步：WebSocket 暂时断开时退回 REST，保证消息不丢
     try {
       const response = await chatApi.send({
         conversationId: conversation.id,
@@ -345,7 +345,7 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  function sendTyping(typing: boolean) {
+  function sendTyping(typing: boolean) {  // 第 8 步：发送“正在输入”状态
     if (socket?.readyState === WebSocket.OPEN && activeId.value) {
       socket.send(
         JSON.stringify({

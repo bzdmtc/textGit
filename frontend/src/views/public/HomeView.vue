@@ -20,7 +20,7 @@ const data = ref<HomeData>({
   latestArticles: [],
   universities: [],
 })
-const loading = ref(false)
+const loading = ref(true)
 
 const recommendations = ref<RecommendedCourseItem[]>([])
 const recommendStrategy = ref('')

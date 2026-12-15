@@ -32,12 +32,18 @@ build/
 ### VS Code ###
 .vscode/
 
-### 本地私有配置与运行产物 ###
+### 项目补充（main）###
+node_modules/
+dist/
+.env.local
+开发报告/
+
+### 本地私有配置与运行产物（smart-learning）###
 application-local.yml
 frontend/node_modules/
 frontend/dist/
 frontend/screenshots/
 uploads/
 docs/chat-history-*.md
-*.log
 docs_cscs/
+*.log

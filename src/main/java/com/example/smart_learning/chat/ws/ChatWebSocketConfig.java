@@ -19,7 +19,7 @@ public class ChatWebSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, "/ws/chat")
+        registry.addHandler(handler, "/ws/chat")  // 第 3 步：WebSocket 端点
                 .addInterceptors(interceptor)
                 .setAllowedOrigins("http://localhost:5173", "http://127.0.0.1:5173");
     }

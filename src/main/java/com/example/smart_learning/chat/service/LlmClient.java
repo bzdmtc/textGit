@@ -55,7 +55,7 @@ public class LlmClient {
         }
     }
 
-    public String stream(ChatConfig config, String system, String user, Consumer<String> onDelta) {
+    public String stream(ChatConfig config, String system, String user, Consumer<String> onDelta) {  // AI 第 5 步：逐行读取 SSE data:
         try {
             HttpRequest request = buildRequest(config, system, user, true);
             HttpResponse<Stream<String>> response = httpClient.send(

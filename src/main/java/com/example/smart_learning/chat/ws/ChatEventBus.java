@@ -36,7 +36,7 @@ public class ChatEventBus {
         this.objectMapper = objectMapper;
     }
 
-    public void sendToUser(Long userId, Object payload) {
+    public void sendToUser(Long userId, Object payload) {  // 第 7 步：单机直推 / Redis Pub/Sub 广播
         if (userId == null) {
             return;
         }

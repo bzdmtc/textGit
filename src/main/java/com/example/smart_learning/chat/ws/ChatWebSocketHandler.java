@@ -40,7 +40,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception {  // 第 4 步：连接建立，注册并标记在线
         Long userId = userId(session);
         if (userId == null) {
             session.close(CloseStatus.NOT_ACCEPTABLE);
@@ -52,7 +52,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override
-    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {  // 第 6 步：接收 WebSocket 文本消息
         Long userId = userId(session);
         if (userId == null) {
             return;
@@ -65,14 +65,14 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                     presenceService.heartbeat(userId);
                     send(session, Map.of("type", "PONG", "ts", System.currentTimeMillis()));
                 }
-                case "SEND" -> {
+                case "SEND" -> {  // 第 6 步：SEND 进入消息事务
                     ChatDtos.SendMessage request = new ChatDtos.SendMessage(
                             node.hasNonNull("conversationId") ? node.get("conversationId").asLong() : null,
                             node.path("clientMsgId").asText(null),
                             node.path("content").asText(""),
                             node.path("contentType").asText("TEXT"));
                     ChatDtos.Message saved = chatService.send(userId, request);
-                    send(session, Map.of(
+                    send(session, Map.of(  // 第 7 步：落库成功后回 ACK
                             "type", "ACK",
                             "clientMsgId", request.clientMsgId() == null ? "" : request.clientMsgId(),
                             "messageId", saved.id(),

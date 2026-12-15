@@ -11,6 +11,11 @@ const router = createRouter({
         { path: '', name: 'home', component: () => import('@/views/public/HomeView.vue') },
         { path: 'courses', name: 'course-list', component: () => import('@/views/public/CourseListView.vue') },
         { path: 'search', name: 'search', component: () => import('@/views/public/SearchView.vue') },
+        {
+          path: 'search/deep-page',
+          name: 'search-deep-page',
+          component: () => import('@/views/public/DeepPageView.vue'),
+        },
         { path: 'courses/:id', name: 'course-detail', component: () => import('@/views/public/CourseDetailView.vue') },
         { path: 'universities', name: 'university-list', component: () => import('@/views/public/UniversityListView.vue') },
         {
@@ -185,6 +190,12 @@ const router = createRouter({
           name: 'logs',
           component: () => import('@/views/admin/AuditLogView.vue'),
           meta: { requiresAuth: true, priv: { module: 'audit', method: 'browse' } },
+        },
+        {
+          path: 'performance',
+          name: 'admin-performance',
+          component: () => import('@/views/admin/PerformanceView.vue'),
+          meta: { requiresAuth: true, priv: { module: 'admin', method: 'access' } },
         },
         {
           path: 'chats',

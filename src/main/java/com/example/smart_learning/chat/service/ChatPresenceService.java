@@ -35,7 +35,7 @@ public class ChatPresenceService {
                 && (registry.isLocallyOnline(userId) || Boolean.TRUE.equals(redis.hasKey(ONLINE_KEY + userId)));
     }
 
-    public void connected(Long userId) {
+    public void connected(Long userId) {  // 第 4 步：上线，Redis 连接计数 + TTL
         Long count = redis.opsForValue().increment(ONLINE_KEY + userId);
         if (count != null && count <= 1) {
             redis.expire(ONLINE_KEY + userId, ONLINE_TTL);
@@ -43,7 +43,7 @@ public class ChatPresenceService {
         broadcast(userId, true);
     }
 
-    public void heartbeat(Long userId) {
+    public void heartbeat(Long userId) {  // 第 9 步：心跳续期
         if (Boolean.TRUE.equals(redis.hasKey(ONLINE_KEY + userId))) {
             redis.expire(ONLINE_KEY + userId, ONLINE_TTL);
         } else {
@@ -51,7 +51,7 @@ public class ChatPresenceService {
         }
     }
 
-    public void disconnected(Long userId) {
+    public void disconnected(Long userId) {  // 第 9 步：断线，计数减到 0 后离线
         Long remaining = redis.opsForValue().decrement(ONLINE_KEY + userId);
         if (remaining == null || remaining <= 0) {
             redis.delete(ONLINE_KEY + userId);
