@@ -7,6 +7,9 @@ import com.example.smart_learning.security.SecurityUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,9 @@ import java.util.List;
 @Service
 @Master
 public class AuditService {
+
+    /** 独立 logger：输出到 logs/audit.log */
+    private static final Logger AUDIT_LOG = LoggerFactory.getLogger("AUDIT");
 
     private final SysAuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
@@ -36,10 +42,15 @@ public class AuditService {
         log.setAction(action);
         log.setTargetType(targetType);
         log.setTargetId(targetId == null ? null : String.valueOf(targetId));
-        log.setBeforeJson(toJson(before));
-        log.setAfterJson(toJson(after));
+        String beforeJson = toJson(before);
+        String afterJson = toJson(after);
+        log.setBeforeJson(beforeJson);
+        log.setAfterJson(afterJson);
         log.setIp(currentIp());
         auditLogRepository.save(log);
+        AUDIT_LOG.info("action={} target={}:{} userId={} ip={} traceId={} before={} after={}",
+                action, targetType, log.getTargetId(), log.getUserId(), log.getIp(),
+                MDC.get("traceId"), beforeJson, afterJson);
     }
 
     @Transactional(readOnly = true)

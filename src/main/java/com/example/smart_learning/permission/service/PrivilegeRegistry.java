@@ -83,6 +83,7 @@ public enum PrivilegeRegistry {
     UNIVERSITY_DELETE("university", "delete", "停用院校", "ACTION", null, null, 383),
 
     AUDIT_BROWSE("audit", "browse", "审计日志", "VIEW", "/admin/logs", "Document", 140),
+    AUDIT_RESTORE("audit", "restore", "日志恢复数据", "ACTION", null, null, 141),
 
     CHAT_USE("chat", "use", "在线咨询", "VIEW", null, null, 400),
     CHAT_SERVICE("chat", "service", "会话工作台", "VIEW", "/admin/chats", "ChatDotRound", 401),

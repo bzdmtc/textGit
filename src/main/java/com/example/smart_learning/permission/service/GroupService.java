@@ -3,6 +3,7 @@ package com.example.smart_learning.permission.service;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
+import com.example.smart_learning.common.log.OperationLog;
 import com.example.smart_learning.permission.dto.GroupDto;
 import com.example.smart_learning.permission.dto.GroupRequest;
 import com.example.smart_learning.permission.dto.GroupUserDto;
@@ -20,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -33,22 +36,19 @@ public class GroupService {
     private final SysPrivRepository privRepository;
     private final SysUserRepository userRepository;
     private final PermissionService permissionService;
-    private final AuditService auditService;
 
     public GroupService(SysGroupRepository groupRepository,
                         SysUserGroupRepository userGroupRepository,
                         SysGroupPrivRepository groupPrivRepository,
                         SysPrivRepository privRepository,
                         SysUserRepository userRepository,
-                        PermissionService permissionService,
-                        AuditService auditService) {
+                        PermissionService permissionService) {
         this.groupRepository = groupRepository;
         this.userGroupRepository = userGroupRepository;
         this.groupPrivRepository = groupPrivRepository;
         this.privRepository = privRepository;
         this.userRepository = userRepository;
         this.permissionService = permissionService;
-        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +80,7 @@ public class GroupService {
                 .toList();
     }
 
+    @OperationLog(action = "GROUP_CREATE", targetType = "GROUP", targetId = "#result.id", after = "#result")
     @Transactional
     public GroupDto create(GroupRequest request) {
         String code = request.code().trim().toUpperCase();
@@ -89,14 +90,14 @@ public class GroupService {
         SysGroup group = new SysGroup();
         apply(group, request, code);
         group = groupRepository.save(group);
-        auditService.record("GROUP_CREATE", "GROUP", group.getId(), null, toDto(group));
         return toDto(group);
     }
 
+    @OperationLog(action = "GROUP_UPDATE", targetType = "GROUP", targetId = "#id",
+            before = "@groupService.forAudit(#id)", after = "#result")
     @Transactional
     public GroupDto update(Long id, GroupRequest request) {
         SysGroup group = requireGroup(id);
-        GroupDto before = toDto(group);
         String code = request.code().trim().toUpperCase();
         if (!code.equals(group.getCode()) && groupRepository.existsByCode(code)) {
             throw new BusinessException(ErrorCode.GROUP_CODE_EXISTS);
@@ -106,27 +107,27 @@ public class GroupService {
         // Data scope / limited changes affect every member's effective permissions.
         userRepository.bumpPrivVersionByGroupId(id);
         permissionService.evictAll();
-        auditService.record("GROUP_UPDATE", "GROUP", id, before, toDto(group));
         return toDto(group);
     }
 
+    @OperationLog(action = "GROUP_DISABLE", targetType = "GROUP", targetId = "#id",
+            before = "@groupService.forAudit(#id)", after = "@groupService.forAudit(#id)")
     @Transactional
     public void disable(Long id) {
         SysGroup group = requireGroup(id);
         if (userGroupRepository.countByGroupId(id) > 0) {
             throw new BusinessException(ErrorCode.GROUP_HAS_USERS);
         }
-        GroupDto before = toDto(group);
         group.setStatus("DISABLED");
         groupRepository.save(group);
         permissionService.evictAll();
-        auditService.record("GROUP_DISABLE", "GROUP", id, before, toDto(group));
     }
 
+    @OperationLog(action = "GROUP_ASSIGN_PRIV", targetType = "GROUP", targetId = "#groupId",
+            before = "@groupService.privsForAudit(#groupId)", after = "@groupService.privsForAudit(#groupId)")
     @Transactional
     public void assignPrivs(Long groupId, List<Long> privIds) {
-        SysGroup group = requireGroup(groupId);
-        List<Long> before = groupPrivRepository.findPrivIdsByGroupId(groupId);
+        requireGroup(groupId);
         List<Long> distinct = privIds == null ? List.of() : privIds.stream().distinct().toList();
         if (!distinct.isEmpty()) {
             List<SysPriv> privs = privRepository.findByIdIn(distinct);
@@ -144,11 +145,24 @@ public class GroupService {
             relation.setPrivId(privId);
             groupPrivRepository.save(relation);
         }
-        int affectedUsers = userRepository.bumpPrivVersionByGroupId(groupId);
+        userRepository.bumpPrivVersionByGroupId(groupId);
         permissionService.evictAll();
-        auditService.record("GROUP_ASSIGN_PRIV", "GROUP", groupId,
-                java.util.Map.of("privIds", before, "groupCode", group.getCode()),
-                java.util.Map.of("privIds", distinct, "affectedUsers", affectedUsers));
+    }
+
+    /** 操作日志切面用：获取分组变更前后的快照 */
+    @Transactional(readOnly = true)
+    public GroupDto forAudit(Long id) {
+        return toDto(requireGroup(id));
+    }
+
+    /** 操作日志切面用：获取分组权限变更前后的快照 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> privsForAudit(Long groupId) {
+        SysGroup group = requireGroup(groupId);
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("privIds", groupPrivRepository.findPrivIdsByGroupId(groupId));
+        snapshot.put("groupCode", group.getCode());
+        return snapshot;
     }
 
     private void apply(SysGroup group, GroupRequest request, String code) {
