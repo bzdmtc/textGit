@@ -8,7 +8,7 @@
 | 搜索联想 | 已完成 | `match_phrase_prefix`，标题 + 拼音字段 |
 | 关键词高亮 | 已完成 | `highlight` 返回 `<em class="hl">`，后端 Jsoup 白名单清洗 |
 | 错别字搜索 | 已完成 | 拼音字段同音匹配 + “您是不是想找”纠正提示 |
-| 深分页（1000 万 / 410 万后 10 条） | 已完成 | `range` / PIT `search_after` / `from+size` 对比 |
+| 深分页（1000 万 / 410 万后 10 条） | 已完成 | `search_after` 游标翻页 |
 | 业务库 → ES 双写 | 已完成 | 事务提交后 Kafka `search-sync`，消费者幂等 upsert |
 | 语义搜索 | 已完成 | 本机 bge-m3 ONNX（CPU）+ ES kNN，失败降级 BM25 |
 
@@ -64,7 +64,7 @@ mapping 文件：`src/main/resources/search/*.json`。
 ```
 GET /api/v1/public/search?q=考研英语&type=all|course|university&page=1&size=10
 GET /api/v1/public/search/suggest?q=考&type=all&size=8
-GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=range|search_after|from&q=考研英语
+GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&q=考研英语
 ```
 
 后台接口（需要 course/edit、university/edit 权限）：
@@ -123,24 +123,20 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 python scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
 ```
 
-取第 410 万条之后的 10 条（全文检索 + 深分页）：
+取第 410 万条之后的 10 条（全文检索 + `search_after` 深分页）：
 
 ```bash
-curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=search_after&q=%E8%80%83%E7%A0%94%E8%8B%B1%E8%AF%AD"
+curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&q=%E8%80%83%E7%A0%94%E8%8B%B1%E8%AF%AD"
 ```
 
-`q` 非空时，三种模式都会先在 `title` / `content` 上做 `multi_match` 全文检索，再按 id 做深翻页；`q` 为空时保留原来的 `match_all` / id 对照实验。前端 `/search/deep-page` 默认带 `q=考研`，可在页面清空做纯游标对比。
+实现说明：
 
-三种模式对比：
+- 仅保留 `search_after` 游标翻页：按 `id` 升序排序，把 `afterId` 作为排序值游标（`searchAfter(FieldValue.of(afterId))`）取其后 `size` 条，每页开销恒定，适合深翻页；
+- `q` 非空时先在 `title` / `content` 上做 `multi_match` 全文检索，再按 id 做深翻页；`q` 为空时退化为 `match_all` 的纯游标翻页；
+- 前端 `/search/deep-page` 默认带 `q=考研`，可在页面清空做纯 id 游标翻页；
+- 限制：`search_after` 不能随机跳页，游标必须来自上一页最后一条（或已知排序值）；若产品需要“跳页”，必须限制页深或改游标。
 
-| mode | 原理 | 结果 |
-|---|---|---|
-| `range` | `id > 4100000` + 按 id 升序取 10 条；`q` 非空时先做全文过滤 | 毫秒级，等价“按主键定位第 N 条之后” |
-| `search_after` | 游标翻页，排序值作下一页游标；`q` 非空时先做全文过滤 | 每页开销恒定，不能随机跳页 |
-| `from` | `from=4100000&size=10`；`q` 非空时先做全文过滤 | 默认 `max_result_window=10000` 直接报错；调大后协调节点归并成本极高 |
-
-> 注意：`range` 方案要求排序键连续、可比较；产品若需要“跳页”必须限制页深或改游标。  
-> 2026-12-14 新增 `q` 全文过滤参数；本轮因本机 Elasticsearch 未启动，未重新跑 1000 万真实耗时，启动 ES 后需按上面的 curl 再验收一次。
+> 2026-12-14 新增 `q` 全文过滤参数；2026-12-15 移除 `range` / `from+size` 对比模式，接口与页面仅保留 `search_after`。
 
 ## 8. 语义搜索
 
@@ -187,7 +183,7 @@ cd frontend && npm run dev
 
 访问 `http://localhost:5173/search`。
 
-## 10. 验收结果（2026-12-07）
+## 10. 验收结果（2026-12-15 复测深分页）
 
 | 用例 | 结果 |
 |---|---|
@@ -197,11 +193,10 @@ cd frontend && npm run dev
 | 院校错别字“北京大鞋” | 首条“北京大学”，corrected 提示正确 |
 | 语义“适合零基础数学的课” | 首条“考研数学一强化班”，156ms |
 | 院校语义“工科强校” | 清华大学、浙江大学、上海交通大学 |
-| 深分页 range | 返回 id 4100001–4100010，273ms |
-| 深分页 search_after | 同样结果，28ms |
-| 深分页 from=4100000 | 报 `Result window is too large`，符合预期 |
+| 深分页 search_after（q=考研，afterId=4100000） | 返回 id 4100001–4100010，282ms |
+| 深分页 search_after（q 为空，afterId=9990000） | 返回 id 9990001–9990005，73ms |
 | 后台改课程标题 | ES `_version` 递增、标题同步，搜索新词命中 |
-| 1000 万 demo 数据 | 10,000,000 条，索引约 663MB |
+| 1000 万 demo 数据 | 10,000,000 条，索引约 943MB，造数耗时约 220s |
 
 > ES 9 的 `dense_vector` 在 `_source` 中可能不回显（BBQ 量化/合成 source），
 > 不影响 kNN 检索；验证以语义搜索结果为准。
@@ -211,7 +206,7 @@ cd frontend && npm run dev
 - 公开搜索只覆盖课程、院校；文章/资料/讲师/题目未接入；
 - 联想未做 Redis 热词缓存与独立限流，高 QPS 场景需补；
 - 语义搜索已实现（bge-m3 embedding + kNN + BM25 降级），但尚未做系统化的召回率/延迟评测；
-- 深分页的 `q` 模式目前按 id 排序（不是按相关度排序）；若要对相关度做深分页，需要 PIT + `search_after`；
+- 深分页实验目前按 id 排序（不是按相关度排序）；若要对相关度做深分页，需要 PIT + `search_after`；
 - 1000 万实验数据独立索引，演示完可删除：
 
 ```bash

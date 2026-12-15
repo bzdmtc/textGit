@@ -673,7 +673,7 @@ frontend/src/
 | `search/service/SearchService` | BM25 检索、高亮、错别字纠正、语义 kNN |
 | `search/service/SuggestService` | 搜索联想（phrase_prefix + 拼音） |
 | `search/service/SearchIndexService` | 索引/别名初始化、全量重建、单条 upsert/delete |
-| `search/service/DeepPageService` | `range` / `search_after` / `from` 深分页对比 |
+| `search/service/DeepPageService` | `search_after` 游标深分页实验 |
 | `search/service/EmbeddingService` | bge-m3 embedding 调用，失败 30 秒熔断并降级 BM25 |
 | `search/service/DemoSeedService` | 深分页演示数据造数 |
 | `search/sync/*` | 业务事务提交后经 Kafka `search-sync` 双写 ES |
@@ -696,7 +696,7 @@ frontend/src/
 |---|---|---|
 | `/api/v1/public/search` | 搜索 | 课程/院校全文搜索，`degraded` 标识降级 |
 | `/api/v1/public/search/suggest` | 搜索 | 搜索联想 |
-| `/api/v1/public/search/demo/deep-page` | 搜索 | 深分页实验（`range` / `search_after` / `from`） |
+| `/api/v1/public/search/demo/deep-page` | 搜索 | 深分页实验（`search_after` 游标翻页） |
 | `/api/v1/admin/search/course/rebuild` | 搜索 | 重建课程索引 |
 | `/api/v1/admin/search/university/rebuild` | 搜索 | 重建院校索引 |
 | `/api/v1/admin/search/demo/seed` | 搜索 | 生成深分页演示数据 |
