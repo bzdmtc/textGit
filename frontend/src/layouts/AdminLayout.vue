@@ -19,6 +19,7 @@ import {
   Tickets,
   School,
   ChatDotRound,
+  DataAnalysis,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -43,6 +44,7 @@ const iconMap: Record<string, unknown> = {
   Tickets,
   School,
   ChatDotRound,
+  DataAnalysis,
 }
 
 const adminMenus = computed(() => store.menus.filter((menu) => menu.path.startsWith('/admin')))

@@ -6,6 +6,7 @@ import { seckillApi } from '@/api/seckill'
 import { useAuthStore } from '@/stores/auth'
 import { parseUtc } from '@/utils/format'
 import type { PublicSeckill, SeckillResult } from '@/types'
+import PageHero from '@/components/public/PageHero.vue'
 
 const store = useAuthStore()
 const router = useRouter()
@@ -214,15 +215,26 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="seckill-page">
-    <section class="seckill-hero">
-      <div class="hero-inner">
-        <div class="hero-tag">限时秒杀</div>
-        <h1>好课低价，手慢无</h1>
-        <p>整点开抢 · 限量名额 · 每人限购 1 份，抢到后 15 分钟内完成支付</p>
-      </div>
-    </section>
+    <PageHero
+      tag="限时秒杀 · SECKILL"
+      title="好课低价，手慢无"
+      subtitle="整点开抢 · 限量名额 · 每人限购 1 份，抢到后 15 分钟内完成支付。"
+    >
+      <template #stats>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <strong>{{ activities.length }}</strong>
+            <span>场秒杀活动</span>
+          </div>
+          <div class="hero-stat">
+            <strong>15</strong>
+            <span>分钟支付保留</span>
+          </div>
+        </div>
+      </template>
+    </PageHero>
 
-    <section v-loading="loading" class="seckill-body">
+    <section v-loading="loading" class="page-shell">
       <div v-if="hasActivities" class="seckill-grid">
         <article
           v-for="activity in activities"
@@ -277,46 +289,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .seckill-page {
-  background: #f7f8fa;
   min-height: 60vh;
-}
-
-.seckill-hero {
-  background: linear-gradient(120deg, #b91c1c 0%, #e60012 45%, #ff7a00 100%);
-  color: #fff;
-  padding: 56px 24px 72px;
-}
-
-.hero-inner {
-  max-width: 1180px;
-  margin: 0 auto;
-}
-
-.hero-tag {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  font-size: 13px;
-  letter-spacing: 2px;
-}
-
-.seckill-hero h1 {
-  margin: 16px 0 10px;
-  font-size: 40px;
-  letter-spacing: 2px;
-}
-
-.seckill-hero p {
-  margin: 0;
-  font-size: 15px;
-  opacity: 0.92;
-}
-
-.seckill-body {
-  max-width: 1180px;
-  margin: -40px auto 0;
-  padding: 0 24px 56px;
 }
 
 .seckill-grid {

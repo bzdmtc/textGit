@@ -198,6 +198,12 @@ const router = createRouter({
           component: () => import('@/views/admin/AiSettingsView.vue'),
           meta: { requiresAuth: true, priv: { module: 'chat', method: 'settings' } },
         },
+        {
+          path: 'profiles',
+          name: 'admin-profiles',
+          component: () => import('@/views/admin/UserProfileListView.vue'),
+          meta: { requiresAuth: true, priv: { module: 'analytics', method: 'browse' } },
+        },
       ],
     },
     {

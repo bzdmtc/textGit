@@ -69,6 +69,13 @@ app:
     temperature: ${LLM_TEMPERATURE:0.3}
   chat:
     redis-pubsub-enabled: ${CHAT_REDIS_PUBSUB_ENABLED:false}
+  analytics:
+    scheduler-enabled: ${ANALYTICS_SCHEDULER_ENABLED:true}
+    scheduler-fixed-delay-ms: ${ANALYTICS_SCHEDULER_FIXED_DELAY_MS:300000}
+    scheduler-initial-delay-ms: ${ANALYTICS_SCHEDULER_INITIAL_DELAY_MS:60000}
+    aggregation-window-days: ${ANALYTICS_AGGREGATION_WINDOW_DAYS:30}
+    realtime-window-days: ${ANALYTICS_REALTIME_WINDOW_DAYS:7}
+    event-retention-days: ${ANALYTICS_EVENT_RETENTION_DAYS:180}
   datasource:
     master:
       url: jdbc:sqlserver://localhost:1433;databaseName=smart_learning;encrypt=true;trustServerCertificate=true

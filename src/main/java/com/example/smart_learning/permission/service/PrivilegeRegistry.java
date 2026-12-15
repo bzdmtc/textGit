@@ -89,6 +89,8 @@ public enum PrivilegeRegistry {
     CHAT_MANAGE("chat", "manage", "会话管理", "ACTION", null, null, 402),
     CHAT_SETTINGS("chat", "settings", "智能客服设置", "VIEW", "/admin/ai-settings", "Setting", 403),
 
+    ANALYTICS_BROWSE("analytics", "browse", "用户画像", "VIEW", "/admin/profiles", "DataAnalysis", 390),
+
     PROFILE_EDIT("profile", "edit", "编辑个人资料", "ACTION", null, null, 200);
 
     private final String module;

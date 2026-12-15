@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { FullScreen, Refresh } from '@element-plus/icons-vue'
 import type { EChartsOption } from 'echarts'
 import { statsApi } from '@/api/stats'
 import { systemApi } from '@/api/system'
@@ -14,6 +15,7 @@ const GRID = '#e7e7e7'
 const AXIS = '#c2c2c2'
 const BLUE = '#257de0'
 const ORANGE = '#e76624'
+const AUTO_REFRESH_MS = 60_000
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING_PAYMENT: '待支付',
@@ -31,16 +33,67 @@ const checking = ref(false)
 const readRoute = ref<RouteCheck | null>(null)
 const masterRoute = ref<RouteCheck | null>(null)
 
+const root = ref<HTMLElement | null>(null)
+const isFullscreen = ref(false)
+const lastUpdatedAt = ref('')
+const refreshError = ref('')
+let refreshTimer: number | undefined
+let lastLoadedAt = 0
+
 const summary = computed(() => dashboard.value?.summary)
 const labels = computed(() => (dashboard.value?.trend || []).map((point) => point.date.slice(5)))
+const chartHeight = computed(() => (isFullscreen.value ? '360px' : '280px'))
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  if (!silent) loading.value = true
   try {
     const response = await statsApi.dashboard(days.value)
     dashboard.value = response.data.data
+    lastUpdatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    lastLoadedAt = Date.now()
+    refreshError.value = ''
+  } catch {
+    // 保留上次成功数据，并明确提示刷新中断，避免大屏在断流/后端异常后静默定格
+    refreshError.value = dashboard.value
+      ? '自动刷新失败，当前展示的是上次成功获取的数据'
+      : '数据加载失败，请检查后端服务后重试'
   } finally {
     loading.value = false
+  }
+}
+
+function reload() {
+  load()
+}
+
+function refreshSilently() {
+  if (document.visibilityState === 'visible' && !loading.value && !checking.value) {
+    void load(true)
+  }
+}
+
+function onVisibilityChange() {
+  // 页面重新可见时，如果数据已经超过 15 秒没有更新，立即补一次刷新
+  if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt > 15_000 && !loading.value) {
+    void load(true)
+  }
+}
+
+function onFullscreenChange() {
+  isFullscreen.value = document.fullscreenElement === root.value
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement === root.value) {
+      await document.exitFullscreen()
+    } else if (root.value?.requestFullscreen) {
+      await root.value.requestFullscreen()
+    } else {
+      ElMessage.warning('当前浏览器不支持全屏投屏')
+    }
+  } catch {
+    ElMessage.warning('无法进入全屏模式')
   }
 }
 
@@ -219,23 +272,59 @@ async function checkRoutes() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  refreshTimer = window.setInterval(refreshSilently, AUTO_REFRESH_MS)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer)
+    refreshTimer = undefined
+  }
+  if (document.fullscreenElement === root.value) {
+    void document.exitFullscreen().catch(() => undefined)
+  }
+})
 </script>
 
 <template>
-  <div v-loading="loading">
+  <div ref="root" v-loading="loading" class="dashboard-page" :class="{ projection: isFullscreen }">
     <div class="page-header">
       <div>
         <div class="page-title">数据看板</div>
         <div class="muted">
           经营数据按北京时间自然日统计，看板查询走主库，与订单/用户数据强一致
         </div>
+        <div class="refresh-line">
+          <span class="live-dot" :class="{ stale: Boolean(refreshError) }"></span>
+          <span>每 60 秒自动刷新 · 最近更新 {{ lastUpdatedAt || '—' }}</span>
+        </div>
       </div>
-      <el-radio-group v-model="days" @change="load">
-        <el-radio-button :value="7">近 7 天</el-radio-button>
-        <el-radio-button :value="14">近 14 天</el-radio-button>
-        <el-radio-button :value="30">近 30 天</el-radio-button>
-      </el-radio-group>
+      <div class="header-actions">
+        <el-radio-group v-model="days" @change="reload">
+          <el-radio-button :value="7">近 7 天</el-radio-button>
+          <el-radio-button :value="14">近 14 天</el-radio-button>
+          <el-radio-button :value="30">近 30 天</el-radio-button>
+        </el-radio-group>
+        <el-button :icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
+        <el-button :icon="FullScreen" @click="toggleFullscreen">
+          {{ isFullscreen ? '退出投屏' : '全屏投屏' }}
+        </el-button>
+      </div>
+    </div>
+
+    <div v-if="refreshError" class="stale-banner">
+      <span class="stale-dot"></span>
+      <span class="stale-text">
+        {{ refreshError }}
+        <template v-if="lastUpdatedAt">（上次成功更新 {{ lastUpdatedAt }}）</template>
+      </span>
+      <el-button size="small" plain :loading="loading" @click="reload">立即重试</el-button>
     </div>
 
     <el-row :gutter="16">
@@ -309,7 +398,7 @@ onMounted(load)
               <div class="muted">近 {{ days }} 天已支付订单金额</div>
             </div>
           </div>
-          <EChart :option="salesOption" height="280px" />
+          <EChart :option="salesOption" :height="chartHeight" />
         </div>
       </el-col>
       <el-col :span="12">
@@ -320,7 +409,7 @@ onMounted(load)
               <div class="muted">近 {{ days }} 天已支付订单数</div>
             </div>
           </div>
-          <EChart :option="orderOption" height="280px" />
+          <EChart :option="orderOption" :height="chartHeight" />
         </div>
       </el-col>
     </el-row>
@@ -334,7 +423,7 @@ onMounted(load)
               <div class="muted">按所选周期成交金额排序</div>
             </div>
           </div>
-          <EChart v-if="(dashboard?.hotCourses || []).length > 0" :option="hotCourseOption" height="280px" />
+          <EChart v-if="(dashboard?.hotCourses || []).length > 0" :option="hotCourseOption" :height="chartHeight" />
           <el-empty v-else description="所选周期暂无成交课程" />
         </div>
       </el-col>
@@ -346,7 +435,7 @@ onMounted(load)
               <div class="muted">所选周期创建的订单</div>
             </div>
           </div>
-          <EChart v-if="(dashboard?.orderStatus || []).length > 0" :option="orderStatusOption" height="280px" />
+          <EChart v-if="(dashboard?.orderStatus || []).length > 0" :option="orderStatusOption" :height="chartHeight" />
           <el-empty v-else description="所选周期暂无订单" />
         </div>
       </el-col>
@@ -375,6 +464,88 @@ onMounted(load)
 </template>
 
 <style scoped>
+.dashboard-page {
+  border-radius: 14px;
+}
+
+.dashboard-page:fullscreen {
+  background: var(--bg-page);
+  padding: 28px 36px;
+  overflow-y: auto;
+  border-radius: 0;
+}
+
+.dashboard-page.projection .stat-card {
+  min-height: 148px;
+}
+
+.dashboard-page.projection .stat-label {
+  font-size: 14px;
+}
+
+.dashboard-page.projection .stat-value {
+  font-size: 34px;
+}
+
+.dashboard-page.projection .chart-title {
+  font-size: 18px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.refresh-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+  flex-shrink: 0;
+}
+
+.live-dot.stale {
+  background: #e6a23c;
+  box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.15);
+}
+
+.stale-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #f3d19e;
+  background: #fdf6ec;
+  color: #b88230;
+  font-size: 13px;
+}
+
+.stale-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e6a23c;
+  flex-shrink: 0;
+}
+
+.stale-text {
+  flex: 1;
+}
+
 .stat-card {
   min-height: 124px;
 }

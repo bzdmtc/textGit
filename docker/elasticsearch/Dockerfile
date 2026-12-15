@@ -8,4 +8,4 @@ COPY plugins/elasticsearch-analysis-pinyin-9.5.7.zip /tmp/pinyin.zip
 
 RUN bin/elasticsearch-plugin install --batch file:///tmp/ik.zip \
  && bin/elasticsearch-plugin install --batch file:///tmp/pinyin.zip \
- && rm -f /tmp/ik.zip /tmp/pinyin.zip
+ && (rm -f /tmp/ik.zip /tmp/pinyin.zip || true)

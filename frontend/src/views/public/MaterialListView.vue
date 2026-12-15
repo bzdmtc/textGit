@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Document, Download, Search } from '@element-plus/icons-vue'
 import { publicApi } from '@/api/public'
 import type { Material } from '@/types'
+import PageHero from '@/components/public/PageHero.vue'
+import FilterPanel from '@/components/public/FilterPanel.vue'
 
 const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md'])
 
 const materials = ref<Material[]>([])
 const subject = ref('')
+const keyword = ref('')
 const loading = ref(false)
-const subjects = ['政治', '英语', '数学', '专业课']
+const subjects = ['政治', '英语', '数学', '管综', '法硕', '专业课']
+
+const filteredMaterials = computed(() => {
+  const q = keyword.value.trim().toLowerCase()
+  if (!q) return materials.value
+  return materials.value.filter((item) => item.title.toLowerCase().includes(q))
+})
 
 async function load() {
   loading.value = true
@@ -19,6 +29,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function reset() {
+  subject.value = ''
+  keyword.value = ''
+  load()
 }
 
 function sizeText(size: number) {
@@ -86,102 +102,165 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-head">
-      <h1>资料下载</h1>
-      <p>考研复习资料、公式手册与高频词汇表</p>
-    </div>
-
-    <div class="filter-row">
-      <el-radio-group v-model="subject" @change="load">
-        <el-radio-button value="">全部</el-radio-button>
-        <el-radio-button v-for="item in subjects" :key="item" :value="item">{{ item }}</el-radio-button>
-      </el-radio-group>
-    </div>
-
-    <div v-loading="loading" class="material-list">
-      <div v-for="material in materials" :key="material.id" class="material-card">
-        <div class="icon">资料</div>
-        <div class="body">
-          <h2>{{ material.title }}</h2>
-          <div class="meta">
-            <el-tag size="small" effect="plain">{{ material.subject }}</el-tag>
-            <span>{{ sizeText(material.fileSize) }}</span>
-            <span>{{ material.downloadCount }} 次下载</span>
+  <div class="material-list-page">
+    <PageHero
+      tag="资料下载 · MATERIALS"
+      title="备考资料，一键领取"
+      subtitle="公式手册、高频词汇、答题模板与核心考点，整理好直接下载。"
+    >
+      <template #stats>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <strong>{{ materials.length }}</strong>
+            <span>份可下载资料</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ subjects.length }}</strong>
+            <span>个资料分类</span>
           </div>
         </div>
-        <el-button type="primary" plain @click="download(material)">下载</el-button>
+      </template>
+    </PageHero>
+
+    <div class="page-shell">
+      <FilterPanel>
+        <div class="filter-row">
+          <span class="filter-label">科目</span>
+          <el-radio-group v-model="subject" @change="load">
+            <el-radio-button value="">全部</el-radio-button>
+            <el-radio-button v-for="item in subjects" :key="item" :value="item">{{ item }}</el-radio-button>
+          </el-radio-group>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">搜索</span>
+          <el-input
+            v-model="keyword"
+            placeholder="输入资料名称"
+            clearable
+            style="width: 280px"
+            :prefix-icon="Search"
+          />
+          <div class="filter-actions">
+            <el-button @click="reset">重置</el-button>
+          </div>
+        </div>
+      </FilterPanel>
+
+      <div class="result-summary">
+        <span>共找到 <strong>{{ filteredMaterials.length }}</strong> 份资料</span>
       </div>
+
+      <div v-loading="loading" class="material-list">
+        <div v-for="material in filteredMaterials" :key="material.id" class="material-card">
+          <div class="icon">
+            <el-icon><Document /></el-icon>
+            <span>{{ extensionOf(material.fileUrl).toUpperCase() || '资料' }}</span>
+          </div>
+          <div class="body">
+            <h3>{{ material.title }}</h3>
+            <div class="meta">
+              <span class="subject-tag">{{ material.subject || '综合' }}</span>
+              <span>{{ sizeText(material.fileSize) }}</span>
+              <span>{{ material.downloadCount }} 次下载</span>
+            </div>
+          </div>
+          <el-button type="primary" :icon="Download" @click="download(material)">下载</el-button>
+        </div>
+      </div>
+      <el-empty v-if="!loading && filteredMaterials.length === 0" description="暂无符合条件的资料">
+        <el-button type="primary" @click="reset">清空筛选条件</el-button>
+      </el-empty>
     </div>
-    <el-empty v-if="!loading && materials.length === 0" description="暂无资料" />
   </div>
 </template>
 
 <style scoped>
-.page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 32px 24px 0;
-}
-
-.page-head h1 {
-  margin: 0 0 8px;
-  font-size: 30px;
-}
-
-.page-head p {
-  margin: 0 0 24px;
-  color: #6b7280;
-}
-
-.filter-row {
-  margin-bottom: 20px;
-}
-
 .material-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-height: 180px;
 }
 
 .material-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 18px 22px;
   display: flex;
   align-items: center;
-  gap: 18px;
-  border: 1px solid #eef0f4;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.material-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-line);
+  box-shadow: var(--shadow-md);
 }
 
 .icon {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 58px;
   border-radius: 12px;
-  background: #fef2f2;
-  color: #e60012;
+  background: var(--brand-soft);
+  color: var(--brand);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.icon .el-icon {
+  font-size: 24px;
+}
+
+.icon span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .body {
   flex: 1;
+  min-width: 0;
 }
 
-.body h2 {
+.body h3 {
   margin: 0 0 8px;
-  font-size: 17px;
-  color: #111827;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .meta {
   display: flex;
   align-items: center;
-  gap: 14px;
-  color: #9ca3af;
+  gap: 12px;
+  color: var(--text-faint);
   font-size: 12px;
+}
+
+.subject-tag {
+  padding: 1px 8px;
+  border-radius: 6px;
+  color: var(--brand);
+  background: var(--brand-soft);
+  font-weight: 500;
+}
+
+@media (max-width: 1000px) {
+  .material-list {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Delete, Edit, VideoPlay } from '@element-plus/icons-vue'
 import { learnApi } from '@/api/learn'
+import { track } from '@/utils/track'
 import type { LearnCourse, LearnLesson, NoteItem } from '@/types'
 
 const route = useRoute()
@@ -191,6 +192,13 @@ async function toggleFavorite() {
       await learnApi.addFavorite(courseId.value)
       course.value.favorited = true
       ElMessage.success('已收藏课程')
+      track({
+        type: 'FAVORITE',
+        targetType: 'COURSE',
+        targetId: courseId.value,
+        subject: course.value.subject,
+        metadata: { action: 'add', source: 'learn' },
+      })
     }
   } finally {
     favoriteLoading.value = false

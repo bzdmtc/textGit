@@ -8,6 +8,7 @@ import { couponApi, orderApi, publicCouponApi } from '@/api/trade'
 import { learnApi, reviewPublicApi } from '@/api/learn'
 import { useAuthStore } from '@/stores/auth'
 import { couponRuleText, couponValueText, formatDate } from '@/utils/format'
+import { setTrackContext, track } from '@/utils/track'
 import type { Coupon, CourseDetail, PurchaseStatus, ReviewSummary, UserCoupon } from '@/types'
 
 const route = useRoute()
@@ -45,6 +46,11 @@ async function load() {
   try {
     const response = await publicApi.courseDetail(Number(route.params.id))
     detail.value = response.data.data
+    setTrackContext({
+      targetType: 'COURSE',
+      targetId: Number(route.params.id),
+      subject: detail.value.course.subject,
+    })
     activeChapters.value = detail.value.chapters.map((chapter) => chapter.id)
     await Promise.all([loadSide(), loadReviews()])
   } catch {
@@ -106,9 +112,43 @@ async function toggleFavorite() {
       await learnApi.addFavorite(Number(route.params.id))
       favorited.value = true
       ElMessage.success('已收藏课程')
+      track({
+        type: 'FAVORITE',
+        targetType: 'COURSE',
+        targetId: Number(route.params.id),
+        subject: detail.value?.course.subject,
+        metadata: { action: 'add' },
+      })
     }
   } finally {
     favoriteLoading.value = false
+  }
+}
+
+async function shareCourse() {
+  if (!detail.value) return
+  const course = detail.value.course
+  const url = window.location.href
+  const share = (navigator as unknown as { share?: (data: ShareData) => Promise<void> }).share
+  const nativeShare = typeof share === 'function'
+  try {
+    if (nativeShare) {
+      await share.call(navigator, { title: course.title, text: `推荐课程：${course.title}`, url })
+    } else {
+      await navigator.clipboard?.writeText(url)
+      ElMessage.success('课程链接已复制')
+    }
+    track({
+      type: 'SHARE',
+      targetType: 'COURSE',
+      targetId: course.id,
+      subject: course.subject,
+      metadata: { channel: nativeShare ? 'native' : 'clipboard' },
+    })
+  } catch (error) {
+    if ((error as DOMException)?.name !== 'AbortError') {
+      ElMessage.warning('分享失败，请稍后再试')
+    }
   }
 }
 
@@ -314,6 +354,13 @@ onMounted(load)
               @click="toggleFavorite"
             >
               {{ favorited ? '★ 已收藏' : '☆ 收藏课程' }}
+            </el-button>
+            <el-button
+              size="large"
+              style="width: 100%; margin: 10px 0 0"
+              @click="shareCourse"
+            >
+              ↗ 分享课程
             </el-button>
 
             <div class="coupon-box">
