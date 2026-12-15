@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { Search } from '@element-plus/icons-vue'
 import { publicApi } from '@/api/public'
 import type { Article, ArticleCategory } from '@/types'
 import PageHero from '@/components/public/PageHero.vue'
@@ -11,7 +10,7 @@ const articles = ref<Article[]>([])
 const categories = ref<ArticleCategory[]>([])
 const total = ref(0)
 const loading = ref(false)
-const filters = reactive({ categoryId: undefined as number | undefined, keyword: '', page: 1, size: 9 })
+const filters = reactive({ categoryId: undefined as number | undefined, page: 1, size: 9 })
 
 async function load() {
   loading.value = true
@@ -31,7 +30,6 @@ function search() {
 
 function reset() {
   filters.categoryId = undefined
-  filters.keyword = ''
   filters.page = 1
   load()
 }
@@ -74,20 +72,7 @@ onMounted(async () => {
               {{ category.name }}
             </el-radio-button>
           </el-radio-group>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">搜索</span>
-          <el-input
-            v-model="filters.keyword"
-            placeholder="输入文章标题或关键词"
-            clearable
-            style="width: 280px"
-            :prefix-icon="Search"
-            @keyup.enter="search"
-            @clear="search"
-          />
           <div class="filter-actions">
-            <el-button type="primary" :icon="Search" @click="search">搜索</el-button>
             <el-button @click="reset">重置</el-button>
           </div>
         </div>
@@ -95,7 +80,6 @@ onMounted(async () => {
 
       <div class="result-summary">
         <span>共找到 <strong>{{ total }}</strong> 篇文章</span>
-        <span v-if="filters.keyword" class="active-filter">关键词：{{ filters.keyword }}</span>
       </div>
 
       <div v-loading="loading" class="article-grid">
