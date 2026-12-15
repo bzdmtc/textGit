@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { StarFilled } from '@element-plus/icons-vue'
 import type { Course } from '@/types'
 
-defineProps<{ course: Course }>()
+defineProps<{ course: Course; reason?: string }>()
 
 function teacherNames(course: Course) {
   return course.teachers?.map((teacher) => teacher.name).join(' / ') || '智学名师'
@@ -9,18 +10,42 @@ function teacherNames(course: Course) {
 </script>
 
 <template>
-  <router-link :to="`/courses/${course.id}`" class="course-card">
+  <router-link
+    :to="`/courses/${course.id}`"
+    class="course-card"
+    data-track-click="course-card"
+    data-track-type="COURSE"
+    :data-track-id="course.id"
+    :data-track-subject="course.subject"
+  >
     <div
       class="course-cover"
       :style="course.coverUrl ? { backgroundImage: `url(${course.coverUrl})` } : undefined"
     >
+      <span class="course-subject">{{ course.subject }}</span>
       <span class="course-stage">{{ course.stage }}</span>
+      <span v-if="course.rating" class="course-rating">
+        <el-icon><StarFilled /></el-icon>
+        {{ Number(course.rating).toFixed(1) }}
+      </span>
     </div>
     <div class="course-body">
-      <div class="course-subject">{{ course.subject }}</div>
+      <div v-if="reason" class="course-reason">{{ reason }}</div>
       <h3>{{ course.title }}</h3>
       <p>{{ course.subtitle || '系统课程 · 名师主讲' }}</p>
-      <div class="course-teacher">{{ teacherNames(course) }}</div>
+      <div class="course-teacher">
+        <div v-if="course.teachers?.length" class="teacher-avatars">
+          <el-avatar
+            v-for="teacher in course.teachers.slice(0, 2)"
+            :key="teacher.id"
+            :size="20"
+            :src="teacher.avatar || undefined"
+          >
+            {{ teacher.name.slice(0, 1) }}
+          </el-avatar>
+        </div>
+        <span>{{ teacherNames(course) }}</span>
+      </div>
       <div class="course-footer">
         <div class="price">
           <strong>¥{{ Number(course.price).toFixed(0) }}</strong>
@@ -37,8 +62,8 @@ function teacherNames(course: Course) {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #fff;
-  border-radius: 14px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--line);
   box-shadow: var(--shadow-xs);
@@ -55,7 +80,7 @@ function teacherNames(course: Course) {
 }
 
 .course-cover {
-  height: 160px;
+  height: 156px;
   background: linear-gradient(135deg, var(--brand), var(--accent));
   background-size: cover;
   background-position: center;
@@ -64,14 +89,22 @@ function teacherNames(course: Course) {
   transition: transform 0.4s ease;
 }
 
+.course-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.16), transparent 45%, rgba(15, 23, 42, 0.22));
+}
+
 .course-card:hover .course-cover {
   transform: scale(1.04);
 }
 
-.course-stage {
+.course-subject,
+.course-stage,
+.course-rating {
   position: absolute;
-  right: 12px;
-  top: 12px;
+  z-index: 1;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
@@ -81,6 +114,25 @@ function teacherNames(course: Course) {
   backdrop-filter: blur(6px);
 }
 
+.course-subject {
+  left: 12px;
+  top: 12px;
+}
+
+.course-stage {
+  right: 12px;
+  top: 12px;
+}
+
+.course-rating {
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fde68a;
+}
+
 .course-body {
   display: flex;
   flex-direction: column;
@@ -88,11 +140,20 @@ function teacherNames(course: Course) {
   padding: 16px;
 }
 
-.course-subject {
+.course-reason {
+  align-self: flex-start;
+  margin-bottom: 7px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
   color: var(--brand);
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 6px;
+  background: var(--brand-soft);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 h3 {
@@ -109,7 +170,7 @@ h3 {
 }
 
 p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   color: var(--text-muted);
   font-size: 13px;
   overflow: hidden;
@@ -118,9 +179,34 @@ p {
 }
 
 .course-teacher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-faint);
   margin-bottom: 14px;
+  min-width: 0;
+}
+
+.course-teacher > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teacher-avatars {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.teacher-avatars .el-avatar {
+  border: 1.5px solid #fff;
+  font-size: 10px;
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+}
+
+.teacher-avatars .el-avatar + .el-avatar {
+  margin-left: -6px;
 }
 
 .course-footer {
@@ -129,6 +215,8 @@ p {
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
 }
 
 .price strong {

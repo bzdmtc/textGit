@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { examApi, practiceApi } from '@/api/practice'
 import { formatDateTime } from '@/utils/format'
 import type { ExamRecord, Paper, PracticeOverview } from '@/types'
+import PageHero from '@/components/public/PageHero.vue'
 
 const router = useRouter()
 
@@ -124,35 +125,34 @@ onMounted(load)
 
 <template>
   <div class="practice-page">
-    <section class="practice-hero">
-      <div class="hero-inner">
-        <div>
-          <div class="hero-tag">智能题库</div>
-          <h1>刷题 · 模考 · 错题复盘</h1>
-          <p>章节练习即答即判，限时套卷服务端判分，错题自动归档，稳步提升正确率。</p>
-        </div>
+    <PageHero
+      tag="智能题库 · PRACTICE"
+      title="刷题 · 模考 · 错题复盘"
+      subtitle="章节练习即答即判，限时套卷服务端判分，错题自动归档，稳步提升正确率。"
+    >
+      <template #stats>
         <div class="hero-stats">
-          <div>
+          <div class="hero-stat">
             <strong>{{ stats?.attemptCount ?? 0 }}</strong>
             <span>累计作答</span>
           </div>
-          <div>
+          <div class="hero-stat">
             <strong>{{ percentText(stats?.averagePercent) }}</strong>
             <span>平均得分率</span>
           </div>
-          <div>
+          <div class="hero-stat">
             <strong>{{ percentText(stats?.correctRate) }}</strong>
             <span>整体正确率</span>
           </div>
-          <div class="stat-link" @click="router.push('/wrong-book')">
+          <div class="hero-stat clickable" @click="router.push('/wrong-book')">
             <strong>{{ stats?.wrongCount ?? 0 }}</strong>
             <span>待攻克错题 →</span>
           </div>
         </div>
-      </div>
-    </section>
+      </template>
+    </PageHero>
 
-    <section v-loading="loading" class="practice-body">
+    <section v-loading="loading" class="page-shell">
       <div class="practice-grid">
         <el-card shadow="never" class="practice-card">
           <template #header>
@@ -297,85 +297,11 @@ onMounted(load)
 
 <style scoped>
 .practice-page {
-  background: #f7f8fa;
   min-height: 70vh;
 }
 
-.practice-hero {
-  background: linear-gradient(120deg, #111827 0%, #7f1d1d 55%, #e60012 100%);
-  color: #fff;
-  padding: 52px 24px 68px;
-}
-
-.hero-inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 40px;
-}
-
-.hero-tag {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 13px;
-  letter-spacing: 2px;
-}
-
-.practice-hero h1 {
-  margin: 16px 0 10px;
-  font-size: 38px;
-  letter-spacing: 2px;
-}
-
-.practice-hero p {
-  margin: 0;
-  font-size: 15px;
-  opacity: 0.9;
-}
-
-.hero-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(92px, 1fr));
-  gap: 12px;
-}
-
-.hero-stats > div {
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  min-width: 100px;
-}
-
-.hero-stats strong {
-  display: block;
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-stats span {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
-}
-
-.stat-link {
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.stat-link:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.practice-body {
-  max-width: 1180px;
-  margin: 28px auto 0;
-  padding: 0 24px 56px;
+.practice-page .practice-card {
+  background: #fff;
 }
 
 .practice-grid {
@@ -443,6 +369,14 @@ onMounted(load)
   margin: 4px 0 0;
   font-size: 12px;
   color: #9ca3af;
+}
+
+.papers-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-md);
 }
 
 .papers-head {
@@ -560,24 +494,8 @@ onMounted(load)
 }
 
 @media (max-width: 960px) {
-  .hero-inner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .practice-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 720px) {
-  .hero-stats {
-    grid-template-columns: repeat(2, 1fr);
-    width: 100%;
-  }
-
-  .practice-hero h1 {
-    font-size: 28px;
   }
 }
 </style>

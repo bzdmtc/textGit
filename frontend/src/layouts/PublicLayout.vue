@@ -128,16 +128,27 @@ async function logout() {
           <strong>智学考研</strong>
           <p>课程 · 题库 · 院校 · 资料，一站式考研备考平台</p>
         </div>
-        <nav class="footer-links">
-          <router-link to="/courses">课程中心</router-link>
-          <router-link to="/practice">题库练习</router-link>
-          <router-link to="/universities">院校库</router-link>
-          <router-link to="/articles">考研资讯</router-link>
-          <router-link to="/materials">资料下载</router-link>
-        </nav>
+        <div class="footer-col">
+          <h4>学习服务</h4>
+          <nav class="footer-links">
+            <router-link to="/courses">课程中心</router-link>
+            <router-link to="/practice">题库练习</router-link>
+            <router-link to="/wrong-book">错题本</router-link>
+            <router-link to="/seckill">秒杀专区</router-link>
+          </nav>
+        </div>
+        <div class="footer-col">
+          <h4>择校与资讯</h4>
+          <nav class="footer-links">
+            <router-link to="/universities">院校库</router-link>
+            <router-link to="/articles">考研资讯</router-link>
+            <router-link to="/materials">资料下载</router-link>
+            <router-link to="/search">站内搜索</router-link>
+          </nav>
+        </div>
         <div class="footer-meta">
           <span>Spring Boot 4.2 · Vue 3</span>
-          <span>基础版 · 模块 7：院校与看板</span>
+          <span>© 2026 智学考研 · 陪你走到上岸</span>
         </div>
       </div>
     </footer>
@@ -330,12 +341,11 @@ async function logout() {
 .footer-inner {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 34px 24px;
-  display: flex;
+  padding: 38px 24px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.2fr;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 40px;
-  flex-wrap: wrap;
+  gap: 32px;
 }
 
 .footer-brand strong {
@@ -348,18 +358,26 @@ async function logout() {
   margin: 8px 0 0;
   font-size: 13px;
   color: #94a3b8;
+  line-height: 1.7;
+}
+
+.footer-col h4 {
+  margin: 2px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e2e8f0;
+  letter-spacing: 0.5px;
 }
 
 .footer-links {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  padding-top: 3px;
+  flex-direction: column;
+  gap: 9px;
   font-size: 13px;
 }
 
 .footer-links a {
-  color: #cbd5e1;
+  color: #94a3b8;
   transition: color 0.18s ease;
 }
 
@@ -371,7 +389,7 @@ async function logout() {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 3px;
+  padding-top: 2px;
   font-size: 12px;
   color: #7b8aa3;
   text-align: right;

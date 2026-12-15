@@ -22,6 +22,14 @@ const scoreLines = computed(() => {
   return lines.filter((line) => line.majorId === selectedMajorId.value)
 })
 
+const yearRange = computed(() => {
+  const years = (detail.value?.scoreLines || []).map((line) => line.year)
+  if (!years.length) return '—'
+  const min = Math.min(...years)
+  const max = Math.max(...years)
+  return min === max ? `${min}` : `${min}–${max}`
+})
+
 const scoreChartOption = computed<EChartsOption>(() => {
   const lines = [...scoreLines.value].sort((a, b) => a.year - b.year)
   const majorName = majors.value.find((major) => major.id === selectedMajorId.value)?.name || '总分'
@@ -96,22 +104,47 @@ onMounted(load)
   <div v-loading="loading" class="page">
     <template v-if="university">
       <div class="hero-card">
-        <div class="logo">
-          <img v-if="university.logoUrl" :src="university.logoUrl" :alt="university.name" loading="lazy" decoding="async" />
-          <span v-else>{{ university.name.slice(0, 1) }}</span>
-        </div>
-        <div class="hero-body">
-          <div class="title-row">
-            <h1>{{ university.name }}</h1>
-            <el-tag v-if="university.level" type="danger" effect="plain">{{ university.level }}</el-tag>
-            <el-tag v-if="university.type" type="info">{{ university.type }}</el-tag>
-            <el-tag v-if="university.featured" type="warning" effect="plain">精选院校</el-tag>
+        <div class="hero-main">
+          <div class="logo">
+            <img v-if="university.logoUrl" :src="university.logoUrl" :alt="university.name" />
+            <span v-else>{{ university.name.slice(0, 1) }}</span>
           </div>
-          <p class="meta">
-            {{ university.province }} · {{ university.city || '—' }} · {{ university.majorCount }} 个招生专业
-            <a v-if="university.website" :href="university.website" target="_blank" rel="noopener">学校官网 ↗</a>
-          </p>
-          <p class="intro">{{ university.introduction || '暂无院校简介' }}</p>
+          <div class="hero-body">
+            <div class="title-row">
+              <h1>{{ university.name }}</h1>
+              <span v-if="university.level" class="tag tag-danger">{{ university.level }}</span>
+              <span v-if="university.type" class="tag tag-info">{{ university.type }}</span>
+              <span v-if="university.featured" class="tag tag-warn">精选院校</span>
+            </div>
+            <p class="meta">
+              {{ university.province }} · {{ university.city || '—' }} · {{ university.majorCount }} 个招生专业
+              <a v-if="university.website" :href="university.website" target="_blank" rel="noopener">学校官网 ↗</a>
+            </p>
+            <p class="intro">{{ university.introduction || '暂无院校简介' }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <span>招生专业</span>
+          <strong>{{ majors.length }}</strong>
+          <small>个专业方向</small>
+        </div>
+        <div class="stat-card">
+          <span>复试分数线</span>
+          <strong>{{ detail?.scoreLines?.length || 0 }}</strong>
+          <small>条历年数据</small>
+        </div>
+        <div class="stat-card">
+          <span>报录比记录</span>
+          <strong>{{ detail?.admissionStats?.length || 0 }}</strong>
+          <small>条报考录取数据</small>
+        </div>
+        <div class="stat-card">
+          <span>数据年份</span>
+          <strong class="year-value">{{ yearRange }}</strong>
+          <small>覆盖近三年</small>
         </div>
       </div>
 
@@ -204,32 +237,52 @@ onMounted(load)
 .page {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 32px 24px 40px;
+  padding: 28px 24px 40px;
 }
 
 .hero-card {
-  background: linear-gradient(120deg, #fff 0%, #fff7f2 100%);
-  border-radius: 16px;
-  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(230, 0, 18, 0.08), transparent 42%),
+    linear-gradient(120deg, #fff 0%, #fff7f2 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+}
+
+.hero-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--brand), var(--accent));
+}
+
+.hero-main {
   display: flex;
   gap: 22px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-  margin-bottom: 18px;
+  align-items: center;
 }
 
 .logo {
-  width: 86px;
-  height: 86px;
+  width: 82px;
+  height: 82px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #e60012, #ff7a00);
+  background: linear-gradient(135deg, var(--brand), var(--accent));
   color: #fff;
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
+  box-shadow: 0 10px 22px rgba(230, 0, 18, 0.22);
 }
 
 .logo img {
@@ -240,36 +293,98 @@ onMounted(load)
 
 .hero-body h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 28px;
+  color: var(--text-strong);
 }
 
 .title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.tag {
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tag-danger {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.tag-info {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.tag-warn {
+  color: #b45309;
+  background: #fff7ed;
 }
 
 .meta {
   margin: 10px 0;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .meta a {
   margin-left: 12px;
-  color: #e60012;
+  color: var(--brand);
+  font-weight: 500;
 }
 
 .intro {
   margin: 0;
   color: #4b5563;
   line-height: 1.8;
-  max-width: 900px;
+  max-width: 920px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.stat-card span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.stat-card strong {
+  display: block;
+  margin: 4px 0 2px;
+  color: var(--brand);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-card .year-value {
+  font-size: 20px;
+  line-height: 29px;
+}
+
+.stat-card small {
+  color: var(--text-faint);
+  font-size: 12px;
 }
 
 .content-card {
-  padding: 8px 20px 20px;
+  padding: 10px 22px 22px;
 }
 
 .tab-toolbar {
@@ -281,7 +396,11 @@ onMounted(load)
 
 .back-row {
   margin-top: 18px;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 13px;
+}
+
+.back-row a:hover {
+  color: var(--brand);
 }
 </style>

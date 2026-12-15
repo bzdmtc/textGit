@@ -1,6 +1,6 @@
 # 项目代码地图
 
-> 本文件随模块交付持续更新。当前覆盖 **模块 1–7**（系统底座、课程与内容、交易、秒杀、学习、题库与考试、院校与看板）与**实时聊天**。
+> 本文件随模块交付持续更新。当前覆盖 **模块 1–7**（系统底座、课程与内容、交易、秒杀、学习、题库与考试、院校与看板）与**实时聊天**、**埋点与用户画像**、**全文搜索**。
 
 ## 一、目录树
 
@@ -18,6 +18,8 @@ smart_learning/
 │   ├── learn.md                           # 学习：进度/笔记/收藏/评价审核
 │   ├── practice.md                        # 题库：判分/套卷/错题本/权限
 │   ├── university-stats.md                # 院校库、数据看板、用户活跃与审计
+│   ├── analytics.md                       # 埋点采集、Redis 实时特征、定时画像
+│   ├── search.md                          # Elasticsearch 全文搜索、深分页、语义检索
 │   ├── 实时聊天说明.md                     # WebSocket 聊天实现说明
 │   └── chat-history-2026-11-25.md         # 本次项目会话记录
 ├── scripts/
@@ -87,14 +89,31 @@ smart_learning/
 │   │   ├── repository/                    # 会话/消息 Repository
 │   │   ├── service/                       # ChatService、在线状态、WS ticket
 │   │   └── ws/                            # /ws/chat 握手、会话注册、消息处理
+│   ├── analytics/
+│   │   ├── controller/                    # 埋点上报、我的实时特征、后台画像查询/手动聚合
+│   │   ├── domain/                        # 事件类型、活跃分纯函数
+│   │   ├── dto/                           # Track/RealtimeFeature/UserProfile DTO
+│   │   ├── entity/                        # behavior_event、user_profile
+│   │   ├── repository/                    # 行为明细聚合、画像分页
+│   │   └── service/                       # 埋点写入、Redis 实时特征、定时聚合、画像查询
+│   ├── search/
+│   │   ├── config/                        # SearchProperties、SearchConfig
+│   │   ├── document/                      # Course/University/DemoPage 索引文档
+│   │   ├── dto/                           # Search/Suggest/DeepPage/Rebuild DTO
+│   │   ├── service/                       # 检索、联想、索引维护、深分页、语义 embedding
+│   │   ├── sync/                          # Kafka search-sync 双写
+│   │   └── controller/                    # 公开搜索/联想、后台重建/造数
 │   └── system/controller/SystemController.java # 主/从路由自检、Kafka 生产者冒烟
 ├── src/main/resources/
-│   ├── application.yml                    # 数据源、Redis、Kafka、JWT、邮件
+│   ├── application.yml                    # 数据源、Redis、Kafka、ES、JWT、邮件
+│   ├── search/                            # course/university/demo 索引 mapping JSON
 │   └── db/migration/
 │       ├── V1__rbac_schema.sql            # 权限/用户/令牌表
 │       ├── V2__rbac_seed.sql              # 分组、权限、演示账号
 │       ├── ...                            # V3–V21 见第五节迁移对照
-│       └── V22__chat_schema.sql           # 聊天表 + 客服账号/权限
+│       ├── V22__chat_schema.sql           # 聊天表 + 客服账号/权限
+│       ├── V23__llm_setting.sql           # 智能客服模型设置
+│       └── V24__analytics_schema.sql      # 行为事件、用户画像、analytics 权限
 └── src/test/                              # 集成测试（随模块补充）
 ```
 
@@ -106,7 +125,7 @@ frontend/
 ├── scripts/                               # Playwright UI 冒烟脚本
 │   └── lib/auth-helper.cjs                # 冒烟登录共用逻辑（图形验证码、Redis 端口/密码读取）
 ├── src/
-│   ├── main.ts                            # Vue/Pinia/Element Plus/路由/指令
+│   ├── main.ts                            # Vue/Pinia/Element Plus/路由/指令/埋点安装
 │   ├── App.vue
 │   ├── types.ts                           # 前后端 DTO 类型
 │   ├── api/
@@ -115,22 +134,28 @@ frontend/
 │   │   ├── permission.ts                  # 分组/权限点
 │   │   ├── user.ts                        # 用户/审计
 │   │   ├── chat.ts                        # 联系人/会话/消息/WS ticket
+│   │   ├── analytics.ts                   # 后台画像 / 我的实时特征
+│   │   ├── search.ts                      # 全文搜索/联想
 │   │   └── system.ts                      # 路由自检
 │   ├── components/chat/ChatWidget.vue     # 学员端在线咨询浮窗
 │   ├── stores/auth.ts                     # 登录态、权限、菜单
 │   ├── stores/chat.ts                     # 聊天会话、消息、在线状态、WS 重连
 │   ├── directives/privilege.ts            # v-priv 按钮权限
 │   ├── router/index.ts                    # 路由守卫
+│   ├── utils/track.ts                     # 自动 VIEW/DWELL/CLICK，批量上报
 │   ├── layouts/AdminLayout.vue            # 后台布局/动态菜单
+│   ├── layouts/PublicLayout.vue           # 前台布局/顶部全局搜索
 │   └── views/
 │       ├── LoginView.vue                  # 登录（账号密码/邮箱验证码，均需图形验证码）/注册
 │       ├── ForbiddenView.vue
 │       ├── NotFoundView.vue
+│       ├── public/SearchView.vue          # 全局搜索结果页
 │       └── admin/
 │           ├── DashboardView.vue          # 概览 + 读写路由自检
 │           ├── GroupListView.vue          # 权限分组/权限树
 │           ├── UserListView.vue           # 用户/分组/权限预览
 │           ├── ChatConsoleView.vue        # 客服/老师会话工作台
+│           ├── UserProfileListView.vue    # 用户画像列表 + 详情抽屉
 │           └── AuditLogView.vue           # 审计日志
 ```
 
@@ -594,6 +619,93 @@ frontend/src/
 
 演示账号：`service / Service@123`。
 
+## 四之七、埋点与用户画像代码地图
+
+### 后端新增
+
+| 路径 | 说明 |
+|---|---|
+| `analytics/controller/TrackController` | `POST /api/v1/track/events` 批量埋点，匿名可上报、登录自动归集 |
+| `analytics/controller/ProfileFeatureController` | 当前登录用户实时特征 |
+| `analytics/controller/UserProfileAdminController` | 后台画像分页/详情、手动触发聚合 |
+| `analytics/service/BehaviorTrackingService` | 事件校验、`eventId` 幂等、落库、同步 Redis |
+| `analytics/service/RealtimeFeatureService` | 每日计数 Hash、科目/内容偏好 ZSet、最后活跃 |
+| `analytics/service/ProfileAggregationService` | 定时聚合计数/偏好/标签/活跃分，清理过期明细 |
+| `analytics/service/ProfileScheduler` | `@Scheduled` 薄壳，默认每 5 分钟触发 |
+| `analytics/service/UserProfileQueryService` | 画像列表/详情/我的实时特征，固定主库 |
+| `analytics/domain/BehaviorEventType` | `CLICK/LIKE/FAVORITE/SHARE/VIEW/DWELL` 与权重 |
+| `analytics/domain/ProfileScoreCalculator` | 活跃分纯函数，单测覆盖 |
+| `V24__analytics_schema.sql` | `behavior_event`、`user_profile`、`analytics:browse` 权限 |
+
+### 前端新增
+
+| 文件 | 说明 |
+|---|---|
+| `utils/track.ts` | 自动上报 VIEW/DWELL/CLICK；批量 20 条/2 秒 + keepalive + `eventId` 重试幂等 |
+| `api/analytics.ts` | 后台画像分页/详情、我的实时特征 |
+| `views/admin/UserProfileListView.vue` | 用户画像列表 + 详情抽屉（画像快照 + 实时特征） |
+| `main.ts` | `installTracking(router)` 安装全局埋点 |
+| `components/CourseCard.vue`、`views/public/CourseDetailView.vue`、`LearnView.vue` | 课程卡片点击、收藏、分享埋点 |
+
+### 路径 ↔ 功能对照
+
+| 路径 | 模块 | 功能 |
+|---|---|---|
+| `/api/v1/track/events` | 埋点 | 批量上报，单批 ≤100，`eventId` 去重 |
+| `/api/v1/profile/me/features` | 画像 | 当前用户近 N 天实时特征 |
+| `/api/v1/admin/profiles` | 画像 | 画像分页（账号/姓名/昵称检索） |
+| `/api/v1/admin/profiles/{userId}` | 画像 | 画像快照 + 实时特征 |
+| `/api/v1/admin/profiles/aggregate` | 画像 | 立即执行一次聚合（联调/验收） |
+| `/admin/profiles` | 画像 | 用户画像页（权限 `analytics:browse`） |
+| Redis `analytics:rt:*`、`analytics:interest:*`、`analytics:last:*` | 画像 | 实时计数、偏好、最后活跃 |
+| `behavior_event` / `user_profile` | 画像 | 原始行为明细 / 定时聚合快照 |
+
+定时任务：`ProfileScheduler` 默认 5 分钟一次；原始事件保留 180 天，聚合窗口 30 天，实时窗口 7 天，均可通过 `app.analytics.*` 配置。详见 [analytics.md](analytics.md)。
+
+## 四之八、全文搜索代码地图
+
+### 后端新增
+
+| 路径 | 说明 |
+|---|---|
+| `search/config/SearchProperties` | 索引/别名、Kafka topic、embedding 配置 |
+| `search/document/*` | 课程/院校/演示页 ES 文档 |
+| `search/service/SearchService` | BM25 检索、高亮、错别字纠正、语义 kNN |
+| `search/service/SuggestService` | 搜索联想（phrase_prefix + 拼音） |
+| `search/service/SearchIndexService` | 索引/别名初始化、全量重建、单条 upsert/delete |
+| `search/service/DeepPageService` | `range` / `search_after` / `from` 深分页对比 |
+| `search/service/EmbeddingService` | bge-m3 embedding 调用，失败 30 秒熔断并降级 BM25 |
+| `search/service/DemoSeedService` | 深分页演示数据造数 |
+| `search/sync/*` | 业务事务提交后经 Kafka `search-sync` 双写 ES |
+| `search/controller/PublicSearchController` | `/api/v1/public/search*` |
+| `search/controller/SearchAdminController` | 后台重建/造数 |
+| `src/main/resources/search/*.json` | 课程/院校/演示索引 mapping |
+
+### 前端新增
+
+| 文件 | 说明 |
+|---|---|
+| `views/public/SearchView.vue` | 搜索结果页、联想、分页、纠错提示 |
+| `api/search.ts` | 搜索/联想接口 |
+| `layouts/PublicLayout.vue` | 顶部全局搜索框，与 `/search?q=` 同步 |
+| `router/index.ts` | `/search` 路由 |
+
+### 路径 ↔ 功能对照
+
+| 路径 | 模块 | 功能 |
+|---|---|---|
+| `/api/v1/public/search` | 搜索 | 课程/院校全文搜索，`degraded` 标识降级 |
+| `/api/v1/public/search/suggest` | 搜索 | 搜索联想 |
+| `/api/v1/public/search/demo/deep-page` | 搜索 | 深分页实验（`range` / `search_after` / `from`） |
+| `/api/v1/admin/search/course/rebuild` | 搜索 | 重建课程索引 |
+| `/api/v1/admin/search/university/rebuild` | 搜索 | 重建院校索引 |
+| `/api/v1/admin/search/demo/seed` | 搜索 | 生成深分页演示数据 |
+| `/search` | 搜索 | 前台搜索结果页 |
+
+基础设施：Elasticsearch 9.5.7 + IK + 拼音插件（`docker-compose.yml` 的 `elasticsearch` 服务，9200）；索引/别名 `sl_course`、`sl_university`；双写经 Kafka `search-sync`；语义检索依赖本机 embedding 服务（11434）。
+
+降级：ES 未启动时 `SearchIndexInitializer` 只告警，公开搜索接口返回 `degraded=true` 和空结果，不影响其他业务。详见 [search.md](search.md)。
+
 ## 五、数据库迁移对照
 
 | 脚本 | 模块 | 内容 |
@@ -620,6 +732,8 @@ frontend/src/
 | `V20__university_schema.sql` | 院校 | `university`、`university_major`、`score_line`、`admission_stat` 及唯一索引/外键 |
 | `V21__university_seed.sql` | 院校 | 4 个院校权限点、ADMIN 授权、10 所院校、13 个专业、2023–2025 分数线与报录比 |
 | `V22__chat_schema.sql` | 实时聊天 | `chat_conversation`、`chat_message`、SERVICE 分组、`service` 演示账号、`chat` 权限点 |
+| `V23__llm_setting.sql` | 智能客服 | `llm_setting`、`chat:settings` 权限点 |
+| `V24__analytics_schema.sql` | 埋点画像 | `behavior_event`、`user_profile`、`analytics:browse` 权限点与 ADMIN 授权 |
 
 ## 六、后续模块规划
 
@@ -633,4 +747,5 @@ frontend/src/
 | 题库考试 | `question/`、`exam/`、练习/套卷/错题本/成绩 | 已完成 |
 | 院校看板 | `university/`、`stats/`、院校详情/后台管理/数据看板 | 已完成 |
 | 实时聊天 | `chat/`、ChatWidget、会话工作台（自定义 WebSocket 协议，非 STOMP） | 已完成 |
-| Elasticsearch | `search/` 的 ES 实现 | 后续 |
+| 埋点画像 | `analytics/`、`frontend/src/utils/track.ts`、后台用户画像页 | 已完成 |
+| 全文搜索 | `search/`、ES/IK/拼音、`SearchView.vue` | 已完成 |

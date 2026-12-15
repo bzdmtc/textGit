@@ -53,6 +53,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/public/**",
+                                "/api/v1/track/**",
                                 "/api/v1/seckill/activities",
                                 "/uploads/**",
                                 "/ws/**",

@@ -39,8 +39,8 @@ const form = reactive<CoursePayload>({
   teacherIds: [],
 })
 
-const subjectOptions = ['政治', '英语一', '英语二', '数学一', '数学二', '数学三', '计算机408', '专业课']
-const stageOptions = ['基础', '强化', '冲刺', '复试']
+const subjectOptions = ['政治', '英语一', '英语二', '数学一', '数学二', '数学三', '计算机408', '管理类联考', '法硕', '教育学', '心理学', '专业课']
+const stageOptions = ['基础', '强化', '冲刺', '全程', '复试']
 
 const detailDrawer = ref(false)
 const detail = ref<CourseDetail | null>(null)

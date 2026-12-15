@@ -836,3 +836,62 @@ export interface DashboardData {
   hotCourses: HotCourse[]
   orderStatus: NamedCount[]
 }
+
+export interface Affinity {
+  targetType: string
+  targetId: number
+  score: number
+}
+
+export interface RealtimeFeature {
+  userId: number
+  windowDays: number
+  counts: Record<string, number>
+  dwellSeconds: number
+  activeDays: number
+  activeScore: number
+  topSubjects: string[]
+  topTargets: Affinity[]
+  lastActiveAt?: string | null
+}
+
+export interface RecommendedCourseItem {
+  course: Course
+  reason: string
+  score: number
+  matchedSubject?: string | null
+}
+
+export interface RecommendationResult {
+  items: RecommendedCourseItem[]
+  strategy: 'REALTIME' | 'PROFILE' | 'POPULAR' | string
+  preferredSubjects: string[]
+  recentlyViewedCourseIds: number[]
+  generatedAt?: string | null
+}
+
+export interface AnalyticsProfile {
+  userId: number
+  account?: string | null
+  realname?: string | null
+  nickname?: string | null
+  eventCount: number
+  clickCount: number
+  likeCount: number
+  favoriteCount: number
+  shareCount: number
+  viewCount: number
+  dwellSeconds: number
+  activeDays: number
+  preferredSubjects: string[]
+  interestTags: string[]
+  targetAffinity: Affinity[]
+  activeScore: number
+  lastActiveAt?: string | null
+  computedAt?: string | null
+}
+
+export interface AnalyticsProfileDetail {
+  profile: AnalyticsProfile
+  realtime: RealtimeFeature
+}

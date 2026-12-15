@@ -12,20 +12,33 @@ echarts.use([BarChart, LineChart, GridComponent, TooltipComponent, CanvasRendere
 const props = defineProps<{
   option: EChartsOption
   height?: string
+  /** 数据刷新时是否保留动画；默认关闭，避免定时刷新/投屏时整张图反复从 0 重播 */
+  animateUpdate?: boolean
 }>()
 
 const element = ref<HTMLDivElement | null>(null)
 let chart: ECharts | null = null
 let observer: ResizeObserver | null = null
+let hasRendered = false
 
 function render() {
-  chart?.setOption(props.option, true)
+  if (!chart) return
+  if (!hasRendered) {
+    chart.setOption(props.option, true)
+    hasRendered = true
+    return
+  }
+  const nextOption: EChartsOption = props.animateUpdate
+    ? props.option
+    : { ...props.option, animation: false }
+  chart.setOption(nextOption, true)
 }
 
 onMounted(() => {
   if (!element.value) return
   chart = echarts.init(element.value)
   render()
+  // 监听容器尺寸变化（侧栏折叠、窗口缩放、投屏全屏切换），避免画布拉伸错位
   observer = new ResizeObserver(() => chart?.resize())
   observer.observe(element.value)
 })
@@ -34,8 +47,10 @@ watch(() => props.option, render, { deep: true })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
+  observer = null
   chart?.dispose()
   chart = null
+  hasRendered = false
 })
 </script>
 

@@ -15,6 +15,7 @@ import {
   userCouponStatusMeta,
 } from '@/utils/format'
 import type { FavoriteCourse, MyCourse, Order, UserCoupon, WrongQuestion } from '@/types'
+import PageHero from '@/components/public/PageHero.vue'
 
 type TabName = 'orders' | 'coupons' | 'courses' | 'favorites' | 'wrong'
 
@@ -51,6 +52,12 @@ const visibleCoupons = computed(() => {
 })
 
 const unusedCouponCount = computed(() => myCoupons.value.filter((coupon) => coupon.status === 'UNUSED').length)
+
+const userSubtitle = computed(() => {
+  const user = store.me?.user
+  if (!user) return '欢迎回到智学考研'
+  return [user.position, user.account, user.phone, user.email].filter(Boolean).join(' · ') || '欢迎回到智学考研'
+})
 
 function normalizeTab(value: unknown): TabName {
   return value === 'coupons' || value === 'courses' || value === 'favorites' || value === 'wrong'
@@ -197,40 +204,36 @@ onMounted(() => {
 
 <template>
   <div class="user-page">
-    <div class="user-hero">
-      <el-avatar :size="64" style="background: #e60012; font-size: 24px">
-        {{ store.displayName.slice(0, 1) }}
-      </el-avatar>
-      <div class="user-meta">
-        <h1>{{ store.displayName }}</h1>
-        <p>
-          <span v-if="store.me?.user.position">{{ store.me?.user.position }}</span>
-          <span>{{ store.me?.user.account }}</span>
-          <span v-if="store.me?.user.phone">{{ store.me?.user.phone }}</span>
-          <span v-if="store.me?.user.email">{{ store.me?.user.email }}</span>
-        </p>
-      </div>
-      <div class="hero-stats">
-        <div>
-          <strong>{{ orderTotal }}</strong>
-          <span>订单</span>
+    <PageHero tag="个人中心 · MY CENTER" :title="store.displayName" :subtitle="userSubtitle">
+      <template #stats>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <strong>{{ orderTotal }}</strong>
+            <span>订单</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ unusedCouponCount }}</strong>
+            <span>可用优惠券</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ myCourses.length || '—' }}</strong>
+            <span>已购课程</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ favorites.length || '—' }}</strong>
+            <span>收藏课程</span>
+          </div>
         </div>
-        <div>
-          <strong>{{ unusedCouponCount }}</strong>
-          <span>可用优惠券</span>
-        </div>
-        <div>
-          <strong>{{ myCourses.length || '—' }}</strong>
-          <span>已购课程</span>
-        </div>
-        <div>
-          <strong>{{ favorites.length || '—' }}</strong>
-          <span>收藏课程</span>
-        </div>
-      </div>
-    </div>
+      </template>
+      <template #actions>
+        <el-avatar :size="62" class="user-avatar">
+          {{ store.displayName.slice(0, 1) }}
+        </el-avatar>
+      </template>
+    </PageHero>
 
-    <el-tabs v-model="tab" class="user-tabs" @tab-change="handleTabChange">
+    <div class="page-shell">
+      <el-tabs v-model="tab" class="user-tabs" @tab-change="handleTabChange">
       <el-tab-pane name="orders" label="我的订单">
         <div class="toolbar">
           <el-select v-model="orderStatus" placeholder="全部状态" clearable style="width: 180px" @change="onOrderStatusChange">
@@ -472,6 +475,7 @@ onMounted(() => {
         </el-table>
       </el-tab-pane>
     </el-tabs>
+    </div>
 
     <el-dialog v-model="refundVisible" title="申请退款" width="520px">
       <div v-if="refundOrder" class="refund-summary">
@@ -502,64 +506,23 @@ onMounted(() => {
 
 <style scoped>
 .user-page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 28px 24px 0;
+  min-height: 70vh;
 }
 
-.user-hero {
-  background: linear-gradient(135deg, #111827, #1f2937);
-  border-radius: 16px;
+.user-avatar {
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.5);
   color: #fff;
-  padding: 26px 30px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.user-meta {
-  flex: 1;
-}
-
-.user-meta h1 {
-  margin: 0 0 8px;
   font-size: 24px;
-}
-
-.user-meta p {
-  display: flex;
-  gap: 16px;
-  margin: 0;
-  color: #94a3b8;
-  font-size: 13px;
-}
-
-.hero-stats {
-  display: flex;
-  gap: 40px;
-}
-
-.hero-stats div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: center;
-}
-
-.hero-stats strong {
-  font-size: 24px;
-}
-
-.hero-stats span {
-  color: #94a3b8;
-  font-size: 12px;
+  font-weight: 600;
 }
 
 .user-tabs {
-  margin-top: 18px;
-  background: #fff;
-  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
   padding: 6px 22px 22px;
+  box-shadow: var(--shadow-sm);
 }
 
 .toolbar {

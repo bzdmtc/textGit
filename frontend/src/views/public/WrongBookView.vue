@@ -5,6 +5,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { practiceApi, wrongQuestionApi } from '@/api/practice'
 import { formatDateTime } from '@/utils/format'
 import type { PracticeStats, PracticeSubject, WrongQuestion } from '@/types'
+import PageHero from '@/components/public/PageHero.vue'
+import FilterPanel from '@/components/public/FilterPanel.vue'
 
 const router = useRouter()
 
@@ -118,33 +120,32 @@ onMounted(async () => {
 
 <template>
   <div class="wrong-page">
-    <section class="wrong-hero">
-      <div class="hero-inner">
-        <div>
-          <div class="hero-tag">错题本</div>
-          <h1>把错题变成得分点</h1>
-          <p>练习和考试中答错的题目会自动归档；重做答对后自动标记掌握，也可手动标记。</p>
-        </div>
+    <PageHero
+      tag="错题本 · REVIEW"
+      title="把错题变成得分点"
+      subtitle="练习和考试中答错的题目会自动归档；重做答对后自动标记掌握，也可手动标记。"
+    >
+      <template #stats>
         <div class="hero-stats">
-          <div>
+          <div class="hero-stat">
             <strong>{{ stats?.wrongCount ?? 0 }}</strong>
             <span>待攻克</span>
           </div>
-          <div>
+          <div class="hero-stat">
             <strong>{{ stats?.masteredCount ?? 0 }}</strong>
             <span>已掌握</span>
           </div>
-          <div>
+          <div class="hero-stat">
             <strong>{{ total }}</strong>
             <span>当前筛选</span>
           </div>
         </div>
-      </div>
-    </section>
+      </template>
+    </PageHero>
 
-    <section class="wrong-body">
-      <el-card shadow="never" class="toolbar-card">
-        <div class="toolbar">
+    <section class="page-shell">
+      <FilterPanel>
+        <div class="filter-row">
           <el-select v-model="subject" placeholder="全部科目" clearable style="width: 220px" @change="search">
             <el-option
               v-for="item in subjects"
@@ -157,12 +158,14 @@ onMounted(async () => {
             <el-option label="待攻克" value="false" />
             <el-option label="已掌握" value="true" />
           </el-select>
-          <el-button :disabled="!stats?.wrongCount" :loading="redoing" type="danger" @click="redoWrong">
-            错题重做
-          </el-button>
           <span class="toolbar-tip">错题重做只抽取未掌握的题目</span>
+          <div class="filter-actions">
+            <el-button :disabled="!stats?.wrongCount" :loading="redoing" type="danger" @click="redoWrong">
+              错题重做
+            </el-button>
+          </div>
         </div>
-      </el-card>
+      </FilterPanel>
 
       <div v-loading="loading" class="wrong-list">
         <article v-for="item in items" :key="item.id" class="wrong-card" :class="{ mastered: item.mastered }">
@@ -237,88 +240,11 @@ onMounted(async () => {
 <style scoped>
 .wrong-page {
   min-height: 70vh;
-  background: #f7f8fa;
-}
-
-.wrong-hero {
-  background: linear-gradient(120deg, #7f1d1d 0%, #b91c1c 55%, #f97316 100%);
-  color: #fff;
-  padding: 48px 24px 64px;
-}
-
-.hero-inner {
-  max-width: 1000px;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 32px;
-}
-
-.hero-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  font-size: 12px;
-  letter-spacing: 2px;
-}
-
-.wrong-hero h1 {
-  margin: 14px 0 8px;
-  font-size: 34px;
-  letter-spacing: 1px;
-}
-
-.wrong-hero p {
-  margin: 0;
-  font-size: 14px;
-  opacity: 0.9;
-}
-
-.hero-stats {
-  display: flex;
-  gap: 12px;
-}
-
-.hero-stats > div {
-  min-width: 92px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.hero-stats strong {
-  display: block;
-  font-size: 24px;
-}
-
-.hero-stats span {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
-}
-
-.wrong-body {
-  max-width: 1000px;
-  margin: -32px auto 0;
-  padding: 0 24px 56px;
-}
-
-.toolbar-card {
-  border-radius: 14px;
-  margin-bottom: 18px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
 }
 
 .toolbar-tip {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-faint);
 }
 
 .wrong-list {
@@ -326,12 +252,13 @@ onMounted(async () => {
 }
 
 .wrong-card {
-  background: #fff;
-  border-radius: 14px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   padding: 20px 22px;
   margin-bottom: 14px;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
-  border-left: 4px solid #f97316;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
 .wrong-card.mastered {
@@ -440,20 +367,5 @@ onMounted(async () => {
 .pager {
   margin-top: 18px;
   justify-content: flex-end;
-}
-
-@media (max-width: 760px) {
-  .hero-inner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .hero-stats {
-    width: 100%;
-  }
-
-  .hero-stats > div {
-    flex: 1;
-  }
 }
 </style>
