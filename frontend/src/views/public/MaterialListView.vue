@@ -6,6 +6,7 @@ import { publicApi } from '@/api/public'
 import type { Material } from '@/types'
 import PageHero from '@/components/public/PageHero.vue'
 import FilterPanel from '@/components/public/FilterPanel.vue'
+import { downloadWithResume } from '@/utils/resumableDownload'
 
 const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md'])
 
@@ -13,6 +14,8 @@ const materials = ref<Material[]>([])
 const subject = ref('')
 const keyword = ref('')
 const loading = ref(false)
+const downloadingId = ref<number | null>(null)
+const downloadProgress = ref(0)
 const subjects = ['政治', '英语', '数学', '管综', '法硕', '专业课']
 
 const filteredMaterials = computed(() => {
@@ -66,11 +69,30 @@ function triggerNativeDownload(material: Material, extension: string) {
 }
 
 async function download(material: Material) {
+  if (downloadingId.value === material.id) return
   const extension = extensionOf(material.fileUrl)
 
-  // 非文本文件交给浏览器流式下载（支持 Range/断点续传，不占前端内存）
+  // 非文本文件走 Range 分片下载；失败/刷新后从 IndexedDB 继续。
   if (!TEXT_EXTENSIONS.has(extension)) {
-    triggerNativeDownload(material, extension)
+    downloadingId.value = material.id
+    downloadProgress.value = 0
+    try {
+      const handled = await downloadWithResume({
+        url: material.fileUrl,
+        fileName: `${safeFileName(material.title)}.${extension}`,
+        fileKey: `material:${material.id}:${material.fileUrl}`,
+        expectedSize: material.fileSize,
+        onProgress: (progress) => { downloadProgress.value = progress.percent },
+      })
+      if (!handled) {
+        triggerNativeDownload(material, extension)
+        return
+      }
+    } catch {
+      ElMessage.warning(`下载中断，已保存断点（${downloadProgress.value}%），再次点击可继续`)
+    } finally {
+      downloadingId.value = null
+    }
     return
   }
 
@@ -164,7 +186,14 @@ onMounted(load)
               <span>{{ material.downloadCount }} 次下载</span>
             </div>
           </div>
-          <el-button type="primary" :icon="Download" @click="download(material)">下载</el-button>
+          <el-button
+            type="primary"
+            :icon="Download"
+            :loading="downloadingId === material.id"
+            @click="download(material)"
+          >
+            {{ downloadingId === material.id ? `下载中 ${downloadProgress}%` : '下载' }}
+          </el-button>
         </div>
       </div>
       <el-empty v-if="!loading && filteredMaterials.length === 0" description="暂无符合条件的资料">
