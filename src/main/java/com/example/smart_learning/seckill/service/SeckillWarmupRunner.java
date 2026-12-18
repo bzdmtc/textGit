@@ -35,7 +35,7 @@ public class SeckillWarmupRunner implements ApplicationRunner {
         var activities = activityRepository.findOnAndNotEnded(LocalDateTime.now(ZoneOffset.UTC));
         int warmed = 0;
         for (SeckillActivity activity : activities) {
-            if (stockService.warmUp(activity)) {
+            if (stockService.ensureStock(activity)) {
                 warmed++;
             }
         }

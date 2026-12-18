@@ -9,6 +9,11 @@ import type { Group, Position, User, UserActivity, UserPermissionView } from '@/
 const users = ref<User[]>([])
 const groups = ref<Group[]>([])
 const positions = ref<Position[]>([])
+const departments = ref<{ id: number; name: string }[]>([])
+
+async function loadDepartments() {
+  departments.value = (await userApi.departments()).data.data
+}
 const keyword = ref('')
 const filterStatus = ref('')
 const filterPosition = ref('')
@@ -204,6 +209,7 @@ function openCreate() {
     realname: '',
     nickname: '',
     position: '',
+    deptId: 0,
     phone: '',
     email: '',
     groupIds: [],
@@ -229,6 +235,7 @@ function openEdit(user: User) {
     realname: user.realname || '',
     nickname: user.nickname || '',
     position: user.position || '',
+    deptId: user.deptId ?? 0,
     phone: user.phone || '',
     email: user.email || '',
     avatar: user.avatar || '',
@@ -297,7 +304,7 @@ async function openActivity(user: User) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadGroups(), loadPositions()])
+  await Promise.all([load(), loadGroups(), loadPositions(), loadDepartments()])
 })
 </script>
 
@@ -342,6 +349,9 @@ onMounted(async () => {
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="account" label="账号" width="130" />
         <el-table-column prop="realname" label="姓名" width="110" />
+        <el-table-column label="部门" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ departments.find(d => d.id === row.deptId)?.name ?? '未分配' }}</template>
+        </el-table-column>
         <el-table-column prop="position" label="职位" width="130">
           <template #default="{ row }">{{ row.position || '-' }}</template>
         </el-table-column>
@@ -420,6 +430,12 @@ onMounted(async () => {
         <el-form-item label="昵称">
           <el-input v-model="createForm.nickname" />
         </el-form-item>
+        <el-form-item label="部门">
+          <el-select v-model="createForm.deptId" style="width: 100%" filterable>
+            <el-option label="未分配" :value="0" />
+            <el-option v-for="dept in departments" :key="dept.id" :label="dept.name" :value="dept.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="职位">
           <el-select
             v-model="createForm.position"
@@ -465,6 +481,12 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="昵称">
           <el-input v-model="editForm.nickname" />
+        </el-form-item>
+        <el-form-item label="部门">
+          <el-select v-model="editForm.deptId" style="width: 100%" filterable>
+            <el-option label="未分配" :value="0" />
+            <el-option v-for="dept in departments" :key="dept.id" :label="dept.name" :value="dept.id" />
+          </el-select>
         </el-form-item>
         <el-form-item label="职位">
           <el-select

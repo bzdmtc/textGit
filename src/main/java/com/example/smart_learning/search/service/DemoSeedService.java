@@ -3,6 +3,7 @@ package com.example.smart_learning.search.service;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
+import com.example.smart_learning.config.WorkerPools;
 import com.example.smart_learning.search.config.SearchProperties;
 import com.example.smart_learning.search.document.DemoPageDocument;
 import com.example.smart_learning.search.dto.SeedResult;
@@ -17,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -53,7 +53,7 @@ public class DemoSeedService {
         String index = props.getDemoIndex();
         long start = System.currentTimeMillis();
         AtomicLong written = new AtomicLong();
-        ExecutorService pool = Executors.newFixedThreadPool(safeThreads);
+        ExecutorService pool = WorkerPools.bounded("search-seed-", safeThreads, safeThreads);
 
         try {
             recreateIndex(index);

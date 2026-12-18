@@ -27,6 +27,16 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
                         @Param("ownerId") Long ownerId,
                         Pageable pageable);
 
+    @Query(value = """
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM order_item WHERE course_id = :id)
+                          OR EXISTS (SELECT 1 FROM user_course WHERE course_id = :id)
+                          OR EXISTS (SELECT 1 FROM seckill_activity WHERE course_id = :id)
+                          OR EXISTS (SELECT 1 FROM course_review WHERE course_id = :id)
+                          OR EXISTS (SELECT 1 FROM course_favorite WHERE course_id = :id)
+                        THEN 1 ELSE 0 END
+            """, nativeQuery = true)
+    int hasBusinessReferences(@Param("id") Long courseId);
+
     List<Course> findTop8ByStatusOrderByIdDesc(String status);
 
     List<Course> findByStatusOrderByIdDesc(String status);

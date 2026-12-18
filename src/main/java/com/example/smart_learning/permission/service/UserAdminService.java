@@ -4,6 +4,7 @@ import com.example.smart_learning.common.api.PageResult;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
+import com.example.smart_learning.permission.dto.DepartmentOption;
 import com.example.smart_learning.permission.dto.GroupDto;
 import com.example.smart_learning.permission.dto.UserActivityDto;
 import com.example.smart_learning.permission.dto.UserCreateRequest;
@@ -13,6 +14,7 @@ import com.example.smart_learning.permission.dto.UserUpdateRequest;
 import com.example.smart_learning.permission.entity.SysGroup;
 import com.example.smart_learning.permission.entity.SysPosition;
 import com.example.smart_learning.permission.entity.SysUserGroup;
+import com.example.smart_learning.permission.repository.SysDeptRepository;
 import com.example.smart_learning.permission.repository.SysGroupRepository;
 import com.example.smart_learning.permission.repository.SysPositionRepository;
 import com.example.smart_learning.permission.repository.SysUserGroupRepository;
@@ -34,6 +36,7 @@ import java.util.Objects;
 @Master
 public class UserAdminService {
 
+    private final SysDeptRepository deptRepository;
     private final SysUserRepository userRepository;
     private final SysGroupRepository groupRepository;
     private final SysUserGroupRepository userGroupRepository;
@@ -43,7 +46,8 @@ public class UserAdminService {
     private final PermissionService permissionService;
     private final AuditService auditService;
 
-    public UserAdminService(SysUserRepository userRepository,
+    public UserAdminService(SysDeptRepository deptRepository,
+                            SysUserRepository userRepository,
                             SysGroupRepository groupRepository,
                             SysUserGroupRepository userGroupRepository,
                             SysPositionRepository positionRepository,
@@ -51,6 +55,7 @@ public class UserAdminService {
                             PasswordEncoder passwordEncoder,
                             PermissionService permissionService,
                             AuditService auditService) {
+        this.deptRepository = deptRepository;
         this.userRepository = userRepository;
         this.groupRepository = groupRepository;
         this.userGroupRepository = userGroupRepository;
@@ -75,6 +80,27 @@ public class UserAdminService {
         return toDto(requireUser(id));
     }
 
+    @Transactional(readOnly = true)
+    public List<DepartmentOption> departments() {
+        return deptRepository.findAllByOrderBySortAscIdAsc().stream()
+                .map(dept -> new DepartmentOption(dept.getId(), dept.getName())).toList();
+    }
+
+    // 逻辑外键 sys_user.dept_id → sys_dept.id。旧客户端省略字段时保留原关联，0 表示解除。
+    private void assignDepartment(SysUser user, Long deptId) {
+        if (deptId == null) {
+            return;
+        }
+        if (deptId == 0L) {
+            user.setDeptId(null);
+            return;
+        }
+        if (!deptRepository.existsById(deptId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "所选部门不存在，请刷新后重试");
+        }
+        user.setDeptId(deptId);
+    }
+
     @Transactional
     public UserDto create(UserCreateRequest request) {
         String account = request.account().trim();
@@ -93,6 +119,7 @@ public class UserAdminService {
         user.setRealname(request.realname());
         user.setNickname(request.nickname());
         user.setPosition(blankToNull(request.position()));
+        assignDepartment(user, request.deptId());
         user.setPhone(blankToNull(request.phone()));
         user.setEmail(blankToNull(request.email()));
         user.setStatus("ACTIVE");
@@ -111,7 +138,7 @@ public class UserAdminService {
             replaceGroups(user.getId(), effectiveGroupIds);
         }
         auditService.record("USER_CREATE", "USER", user.getId(), null,
-                java.util.Map.of("account", account,
+                java.util.Map.of("account", account, "deptId", user.getDeptId() == null ? 0L : user.getDeptId(),
                         "position", user.getPosition() == null ? "" : user.getPosition(),
                         "groupIds", effectiveGroupIds == null ? List.of() : effectiveGroupIds));
         return toDto(user);
@@ -135,6 +162,7 @@ public class UserAdminService {
         user.setRealname(request.realname());
         user.setNickname(request.nickname());
         user.setPosition(newPosition);
+        assignDepartment(user, request.deptId());
         user.setPhone(blankToNull(request.phone()));
         user.setEmail(blankToNull(request.email()));
         user.setAvatar(request.avatar());

@@ -119,6 +119,9 @@ public class CourseAdminService {
     public void delete(Long id) {
         Course course = requireCourse(id);
         dataScopeService.assertOwnerAccess(course.getOwnerUserId());
+        if (courseRepository.hasBusinessReferences(id) != 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "课程已有订单、学习、秒杀、评价或收藏记录，请改为下架");
+        }
         CourseDto before = toDto(course);
         List<CourseChapter> chapters = chapterRepository.findByCourseIdOrderBySortAscIdAsc(id);
         for (CourseChapter chapter : chapters) {
@@ -242,7 +245,7 @@ public class CourseAdminService {
         if (!distinct.isEmpty()) {
             List<Teacher> teachers = teacherRepository.findByIdIn(distinct);
             if (teachers.size() != distinct.size()) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "存在不存在的讲师");
+                throw new BusinessException(ErrorCode.NOT_FOUND, "所选讲师不存在，请刷新后重试");
             }
         }
         courseTeacherRepository.deleteByCourseId(courseId);

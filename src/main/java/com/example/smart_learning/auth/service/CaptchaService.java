@@ -53,16 +53,13 @@ public class CaptchaService {
         if (id == null || id.isBlank() || input == null || input.isBlank()) {
             throw new BusinessException(ErrorCode.CAPTCHA_REQUIRED);
         }
-        String expected = redis.opsForValue().get(key(id));
+        String expected = redis.opsForValue().getAndDelete(key(id));
         if (expected == null) {
             throw new BusinessException(ErrorCode.CAPTCHA_INVALID);
         }
         if (!expected.equalsIgnoreCase(input.trim())) {
-            // 输错即作废，前端需要刷新图片
-            redis.delete(key(id));
             throw new BusinessException(ErrorCode.CAPTCHA_INVALID);
         }
-        redis.delete(key(id));
     }
 
     private String key(String id) {

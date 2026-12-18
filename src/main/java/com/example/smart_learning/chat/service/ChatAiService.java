@@ -13,6 +13,7 @@ import com.example.smart_learning.course.repository.CourseRepository;
 import com.example.smart_learning.course.repository.TeacherRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * 智能客服：不接 RAG，把项目说明 + 数据库课程/老师信息拼进提示词，
@@ -47,11 +47,7 @@ public class ChatAiService {
     private final LlmClient llmClient;
     private final StringRedisTemplate redis;
     private final TransactionTemplate transactionTemplate;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "chat-ai-reply");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor;
 
     private volatile String cachedContext;
     private volatile long contextExpiresAt;
@@ -64,7 +60,9 @@ public class ChatAiService {
                          LlmSettingsService settingsService,
                          LlmClient llmClient,
                          StringRedisTemplate redis,
-                         PlatformTransactionManager transactionManager) {
+                         PlatformTransactionManager transactionManager,
+                         @Qualifier("chatReplies") ExecutorService executor) {
+        this.executor = executor;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.eventBus = eventBus;

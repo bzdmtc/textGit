@@ -98,6 +98,7 @@ export interface Priv {
 }
 
 export interface User {
+  deptId?: number | null
   id: number
   account: string
   realname?: string | null

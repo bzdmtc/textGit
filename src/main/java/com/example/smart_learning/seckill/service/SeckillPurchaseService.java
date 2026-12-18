@@ -79,7 +79,7 @@ public class SeckillPurchaseService {
         }
 
         if (!stockService.stockExists(activityId)) {
-            stockService.warmUp(activity);
+            stockService.ensureStock(activity);
         }
         long result = stockService.claim(activity, userId, now.toInstant(ZoneOffset.UTC).toEpochMilli());
         if (result == SeckillStockService.NOT_STARTED) {

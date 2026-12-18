@@ -1,17 +1,16 @@
 package com.example.smart_learning.search.sync;
 
 import com.example.smart_learning.search.config.SearchProperties;
-import tools.jackson.databind.ObjectMapper;
-import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * 事务提交后异步发送搜索同步事件。
@@ -26,11 +25,13 @@ public class SearchSyncKafkaBridge {
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
     private final SearchProperties props;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private final ExecutorService executor;
 
     public SearchSyncKafkaBridge(KafkaTemplate<String, String> kafkaTemplate,
                                  ObjectMapper objectMapper,
-                                 SearchProperties props) {
+                                 SearchProperties props,
+                                 @Qualifier("searchUpdates") ExecutorService executor) {
+        this.executor = executor;
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
         this.props = props;
@@ -51,10 +52,5 @@ public class SearchSyncKafkaBridge {
                 log.warn("search sync serialize failed: {}", event, ex);
             }
         });
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        executor.shutdown();
     }
 }

@@ -1,8 +1,11 @@
 package com.example.smart_learning.course.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -25,10 +28,13 @@ public record CourseRequest(
         String description,
         @NotNull(message = "价格不能为空")
         @DecimalMin(value = "0.00", message = "价格不能为负")
+        @Digits(integer = 8, fraction = 2, message = "价格最多 8 位整数、2 位小数")
         BigDecimal price,
         @DecimalMin(value = "0.00", message = "原价不能为负")
+        @Digits(integer = 8, fraction = 2, message = "原价最多 8 位整数、2 位小数")
         BigDecimal originalPrice,
+        @Pattern(regexp = "DRAFT|PUBLISHED", message = "课程状态不合法")
         String status,
-        List<Long> teacherIds
+        List<@NotNull @Positive Long> teacherIds
 ) {
 }

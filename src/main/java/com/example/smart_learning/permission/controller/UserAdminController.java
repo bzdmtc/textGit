@@ -2,6 +2,7 @@ package com.example.smart_learning.permission.controller;
 
 import com.example.smart_learning.common.api.ApiResponse;
 import com.example.smart_learning.common.api.PageResult;
+import com.example.smart_learning.permission.dto.DepartmentOption;
 import com.example.smart_learning.permission.dto.UserActivityDto;
 import com.example.smart_learning.permission.dto.UserCreateRequest;
 import com.example.smart_learning.permission.dto.UserDto;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/admin/users")
 public class UserAdminController {
@@ -39,6 +42,12 @@ public class UserAdminController {
                                                  @RequestParam(defaultValue = "1") int page,
                                                  @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(userAdminService.page(keyword, status, position, page, size));
+    }
+
+    @GetMapping("/departments")
+    @RequiresPriv(module = "user", method = "browse")
+    public ApiResponse<List<DepartmentOption>> departments() {
+        return ApiResponse.success(userAdminService.departments());
     }
 
     @GetMapping("/{id}")

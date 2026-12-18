@@ -11,6 +11,7 @@ public record UserDto(
         String realname,
         String nickname,
         String position,
+        Long deptId,
         String phone,
         String email,
         String avatar,
@@ -23,7 +24,7 @@ public record UserDto(
 
     public static UserDto of(SysUser user, List<GroupDto> groups) {
         return new UserDto(user.getId(), user.getAccount(), user.getRealname(), user.getNickname(),
-                user.getPosition(), user.getPhone(), user.getEmail(), user.getAvatar(), user.getStatus(),
+                user.getPosition(), user.getDeptId(), user.getPhone(), user.getEmail(), user.getAvatar(), user.getStatus(),
                 user.getPrivVersion(), user.getLastLoginAt(), user.getCreatedAt(), groups);
     }
 }

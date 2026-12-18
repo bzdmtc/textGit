@@ -9,6 +9,7 @@ export interface UserCreatePayload {
   position?: string
   phone?: string
   email?: string
+  deptId?: number
   groupIds?: number[]
 }
 
@@ -19,6 +20,7 @@ export interface UserUpdatePayload {
   phone?: string
   email?: string
   avatar?: string
+  deptId?: number
   groupIds?: number[]
 }
 
@@ -41,6 +43,9 @@ export interface AuditLogParams {
 }
 
 export const userApi = {
+  departments() {
+    return http.get<ApiResponse<{ id: number; name: string }[]>>('/admin/users/departments')
+  },
   page(params: UserPageParams) {
     return http.get<ApiResponse<PageResult<User>>>('/admin/users', { params })
   },

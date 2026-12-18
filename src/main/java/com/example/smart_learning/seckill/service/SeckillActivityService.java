@@ -140,10 +140,12 @@ public class SeckillActivityService {
         if ("ON".equals(activity.getStatus())) {
             LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
             boolean active = SeckillPhase.ACTIVE.equals(SeckillPhase.of(activity, now));
-            if (active && delta != 0 && stockService.stockExists(id)) {
-                stockService.adjustStock(id, delta);
-            } else {
+            if (!active) {
                 stockService.warmUp(activity);
+            } else if (!stockService.stockExists(id)) {
+                stockService.ensureStock(activity);
+            } else if (delta != 0) {
+                stockService.adjustStock(id, delta);
             }
         } else {
             stockService.clearStock(id);
@@ -158,7 +160,7 @@ public class SeckillActivityService {
         activity.setStatus(status);
         activity = activityRepository.save(activity);
         if ("ON".equals(status)) {
-            stockService.warmUp(activity);
+            stockService.ensureStock(activity);
         } else {
             stockService.clearStock(id);
         }

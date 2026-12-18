@@ -23,9 +23,12 @@ import com.example.smart_learning.user.entity.SysUser;
 import com.example.smart_learning.user.repository.SysUserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -34,6 +37,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +48,12 @@ import java.util.regex.Pattern;
 @Master
 public class AuthService {
 
+    private static final DefaultRedisScript<Long> UNLOCK = new DefaultRedisScript<>("""
+            if redis.call('GET', KEYS[1]) == ARGV[1] then
+                return redis.call('DEL', KEYS[1])
+            end
+            return 0
+            """, Long.class);
     private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
@@ -134,57 +144,65 @@ public class AuthService {
         String channel = phoneTarget ? "sms" : "email";
         // 同一目标并发注册只放行一个，避免双击/并发请求建出重复账号
         String lockKey = "auth:register:lock:" + channel + ":" + target;
-        Boolean locked = redis.opsForValue().setIfAbsent(lockKey, "1", Duration.ofSeconds(10));
+        String owner = UUID.randomUUID().toString();
+        Boolean locked = redis.opsForValue().setIfAbsent(lockKey, owner, Duration.ofSeconds(10));
         if (!Boolean.TRUE.equals(locked)) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "注册处理中，请勿重复提交");
         }
-        try {
-            verificationCodeService.verify(channel, target, request.code());
-
-            if (phoneTarget && userRepository.existsByPhone(target)) {
-                throw new BusinessException(ErrorCode.PHONE_EXISTS, "该手机号已注册，请直接登录");
+        // 注册事务提交或回滚之后才释放，租约已过期时不能删除其他请求的锁。
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                redis.execute(UNLOCK, List.of(lockKey), owner);
             }
-            if (emailTarget && userRepository.existsByEmail(target)) {
-                throw new BusinessException(ErrorCode.EMAIL_EXISTS, "该邮箱已注册，请直接登录");
-            }
+        });
+        return createAccount(request, target, phoneTarget, channel);
+    }
 
-            String nickname = request.nickname() == null ? "" : request.nickname().trim();
-            SysUser user = new SysUser();
-            if (phoneTarget) {
-                user.setAccount(uniqueAccount("u" + target));
-                user.setPhone(target);
-                if (nickname.isEmpty()) {
-                    nickname = "学员" + target.substring(target.length() - 4);
-                }
-            } else {
-                String prefix = target.substring(0, target.indexOf('@'));
-                user.setAccount(uniqueAccount("e_" + prefix));
-                user.setEmail(target);
-                if (nickname.isEmpty()) {
-                    nickname = prefix;
-                }
-            }
-            user.setNickname(nickname);
-            user.setPosition("学员");
-            user.setStatus("ACTIVE");
-            user.setPrivVersion(0L);
+    private TokenResponse createAccount(RegisterRequest request, String target, boolean phoneTarget, String channel) {
+        verificationCodeService.verify(channel, target, request.code());
 
-            String password = request.password() == null ? "" : request.password().trim();
-            if (!password.isEmpty()) {
-                if (password.length() < 6) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "密码至少 6 位");
-                }
-                user.setPasswordHash(passwordEncoder.encode(password));
-            }
-            user.setLastLoginAt(LocalDateTime.now(ZoneOffset.UTC));
-
-            user = userRepository.save(user);
-            assignStudentGroup(user.getId());
-            LoginUser loginUser = userDetailsService.loadById(user.getId());
-            return issueTokens(user, loginUser);
-        } finally {
-            redis.delete(lockKey);
+        if (phoneTarget && userRepository.existsByPhone(target)) {
+            throw new BusinessException(ErrorCode.PHONE_EXISTS, "该手机号已注册，请直接登录");
         }
+        if (!phoneTarget && userRepository.existsByEmail(target)) {
+            throw new BusinessException(ErrorCode.EMAIL_EXISTS, "该邮箱已注册，请直接登录");
+        }
+
+        String nickname = request.nickname() == null ? "" : request.nickname().trim();
+        SysUser user = new SysUser();
+        if (phoneTarget) {
+            user.setAccount(uniqueAccount("u" + target));
+            user.setPhone(target);
+            if (nickname.isEmpty()) {
+                nickname = "学员" + target.substring(target.length() - 4);
+            }
+        } else {
+            String prefix = target.substring(0, target.indexOf('@'));
+            user.setAccount(uniqueAccount("e_" + prefix));
+            user.setEmail(target);
+            if (nickname.isEmpty()) {
+                nickname = prefix;
+            }
+        }
+        user.setNickname(nickname);
+        user.setPosition("学员");
+        user.setStatus("ACTIVE");
+        user.setPrivVersion(0L);
+
+        String password = request.password() == null ? "" : request.password().trim();
+        if (!password.isEmpty()) {
+            if (password.length() < 6) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "密码至少 6 位");
+            }
+            user.setPasswordHash(passwordEncoder.encode(password));
+        }
+        user.setLastLoginAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        user = userRepository.save(user);
+        assignStudentGroup(user.getId());
+        LoginUser loginUser = userDetailsService.loadById(user.getId());
+        return issueTokens(user, loginUser);
     }
 
     @Transactional

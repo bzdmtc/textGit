@@ -152,16 +152,26 @@ public class GroupService {
     }
 
     private void apply(SysGroup group, GroupRequest request, String code) {
+        String scope = request.scopeType() == null || request.scopeType().isBlank()
+                ? "GLOBAL" : request.scopeType().trim();
+        long scopeId = request.scopeId() == null ? 0L : request.scopeId();
+        // 已存在的历史范围允许原样保存，新增或修改时只接受系统支持的全局范围。
+        boolean unchanged = group.getId() != null && scope.equals(group.getScopeType())
+                && Long.valueOf(scopeId).equals(group.getScopeId());
+        if (!unchanged && (!"GLOBAL".equals(scope) || scopeId != 0L)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前仅支持全局范围，编号必须为 0");
+        }
         group.setCode(code);
         group.setName(request.name().trim());
         group.setDescription(blankToNull(request.description()));
         // 兼容旧字段：角色标签不再对外展示/编辑，职位以 sys_user.position 为准
-        group.setRole(code);
+        if (group.getId() == null && code.length() <= 32) {
+            group.setRole(code);
+        }
         group.setDataScope(request.dataScope() == null ? "SELF" : request.dataScope());
         group.setLimited(Boolean.TRUE.equals(request.limited()));
-        group.setScopeType(request.scopeType() == null || request.scopeType().isBlank()
-                ? "GLOBAL" : request.scopeType().trim());
-        group.setScopeId(request.scopeId() == null ? 0L : request.scopeId());
+        group.setScopeType(scope);
+        group.setScopeId(scopeId);
         group.setSort(request.sort() == null ? 0 : request.sort());
         if (group.getStatus() == null) {
             group.setStatus("ACTIVE");

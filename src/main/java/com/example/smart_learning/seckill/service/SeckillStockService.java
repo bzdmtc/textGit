@@ -59,9 +59,10 @@ public class SeckillStockService {
 
     /** 回补库存并撤销用户限购占用（消息发送失败、建单失败时使用） */
     private static final String RESTORE_ALL_LUA = """
+            local bought = tonumber(redis.call('HGET', KEYS[2], ARGV[1]) or '0')
+            if bought <= 0 then return 0 end
             local stock = redis.call('GET', KEYS[1])
             if stock then redis.call('INCR', KEYS[1]) end
-            local bought = tonumber(redis.call('HGET', KEYS[2], ARGV[1]) or '0')
             if bought > 1 then
                 redis.call('HINCRBY', KEYS[2], ARGV[1], -1)
             elseif bought == 1 then
@@ -91,6 +92,18 @@ public class SeckillStockService {
             return true;
         } catch (DataAccessException ex) {
             log.warn("秒杀库存预热失败 activity={}: {}", activity.getId(), ex.getMessage());
+            return false;
+        }
+    }
+
+    /** 冷启动和并发缺失时只允许首次写入，避免旧的数据库快照覆盖其他请求已预扣的库存。 */
+    public boolean ensureStock(SeckillActivity activity) {
+        try {
+            Boolean created = redis.opsForValue().setIfAbsent(stockKey(activity.getId()),
+                    String.valueOf(activity.getAvailableStock()), ttl(activity, true));
+            return created != null;
+        } catch (DataAccessException ex) {
+            log.warn("初始化秒杀库存失败 activity={}", activity.getId(), ex);
             return false;
         }
     }

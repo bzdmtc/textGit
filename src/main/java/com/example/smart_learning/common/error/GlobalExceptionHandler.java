@@ -4,15 +4,20 @@ import com.example.smart_learning.common.api.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -59,8 +64,41 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ErrorCode.UNAUTHORIZED.code(), ErrorCode.UNAUTHORIZED.message()));
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest().body(
+                ApiResponse.error(ErrorCode.BAD_REQUEST.code(), "参数类型错误：" + ex.getName()));
+    }
+
+    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
+    public ResponseEntity<ApiResponse<Void>> handleConflict(RuntimeException ex) {
+        String message = ex instanceof ConcurrencyFailureException
+                ? "数据正在被修改，请刷新后重试" : "数据重复或存在关联记录，请检查后重试";
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ErrorCode.CONFLICT.code(), message));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleLargeFile(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(413)
+                .body(ApiResponse.error(ErrorCode.BAD_REQUEST.code(), "文件大小超过上传限制"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+        // 保留 MVC 的客户端错误状态和 Allow 等响应头，避免暴露底层异常详情。
+        if (ex instanceof ErrorResponse error && error.getStatusCode().is4xxClientError()) {
+            int status = error.getStatusCode().value();
+            String message = switch (status) {
+                case 404 -> "请求的资源不存在";
+                case 405 -> "不支持该请求方法";
+                case 415 -> "不支持该请求格式";
+                default -> "请检查必填参数、文件和请求格式";
+            };
+            ErrorCode code = status == 404 ? ErrorCode.NOT_FOUND : ErrorCode.BAD_REQUEST;
+            return ResponseEntity.status(error.getStatusCode()).headers(error.getHeaders())
+                    .body(ApiResponse.error(code.code(), message));
+        }
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error(ErrorCode.INTERNAL_ERROR.code(), ErrorCode.INTERNAL_ERROR.message()));
