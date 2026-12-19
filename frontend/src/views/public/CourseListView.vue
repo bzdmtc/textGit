@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Search } from '@element-plus/icons-vue'
 import { publicApi } from '@/api/public'
 import type { Course } from '@/types'
 import CourseCard from '@/components/CourseCard.vue'
@@ -18,7 +17,6 @@ function queryText(value: unknown) {
 }
 
 const filters = reactive({
-  keyword: queryText(route.query.keyword),
   subject: queryText(route.query.subject),
   stage: queryText(route.query.stage),
   page: 1,
@@ -45,7 +43,6 @@ function search() {
 }
 
 function reset() {
-  filters.keyword = ''
   filters.subject = ''
   filters.stage = ''
   filters.page = 1
@@ -53,9 +50,8 @@ function reset() {
 }
 
 watch(
-  () => [route.query.keyword, route.query.subject, route.query.stage],
-  ([keyword, subject, stage]) => {
-    filters.keyword = queryText(keyword)
+  () => [route.query.subject, route.query.stage],
+  ([subject, stage]) => {
     filters.subject = queryText(subject)
     filters.stage = queryText(stage)
     filters.page = 1
@@ -110,20 +106,7 @@ onMounted(load)
               {{ stage }}
             </el-radio-button>
           </el-radio-group>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">搜索</span>
-          <el-input
-            v-model="filters.keyword"
-            placeholder="输入课程名称或关键词"
-            clearable
-            style="width: 280px"
-            :prefix-icon="Search"
-            @keyup.enter="search"
-            @clear="search"
-          />
           <div class="filter-actions">
-            <el-button type="primary" :icon="Search" @click="search">搜索</el-button>
             <el-button @click="reset">重置</el-button>
           </div>
         </div>
@@ -131,8 +114,8 @@ onMounted(load)
 
       <div class="result-summary">
         <span>共找到 <strong>{{ total }}</strong> 门课程</span>
-        <span v-if="filters.subject || filters.stage || filters.keyword" class="active-filter">
-          当前筛选：{{ [filters.subject, filters.stage, filters.keyword].filter(Boolean).join(' · ') }}
+        <span v-if="filters.subject || filters.stage" class="active-filter">
+          当前筛选：{{ [filters.subject, filters.stage].filter(Boolean).join(' · ') }}
         </span>
       </div>
 

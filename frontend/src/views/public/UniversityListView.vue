@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { Search } from '@element-plus/icons-vue'
 import { publicUniversityApi } from '@/api/university'
 import type { University, UniversityOptions } from '@/types'
 import PageHero from '@/components/public/PageHero.vue'
@@ -13,7 +12,6 @@ const total = ref(0)
 const loading = ref(false)
 
 const filters = reactive({
-  keyword: '',
   province: '',
   level: '',
   type: '',
@@ -25,7 +23,6 @@ async function load() {
   loading.value = true
   try {
     const response = await publicUniversityApi.page({
-      keyword: filters.keyword || undefined,
       province: filters.province || undefined,
       level: filters.level || undefined,
       type: filters.type || undefined,
@@ -50,7 +47,6 @@ function search() {
 }
 
 function reset() {
-  filters.keyword = ''
   filters.province = ''
   filters.level = ''
   filters.type = ''
@@ -104,20 +100,7 @@ onMounted(() => {
           <el-select v-model="filters.type" placeholder="全部类型" clearable style="width: 130px" @change="search">
             <el-option v-for="type in options.types" :key="type" :label="type" :value="type" />
           </el-select>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">搜索</span>
-          <el-input
-            v-model="filters.keyword"
-            placeholder="输入院校名称，如：北京大学"
-            clearable
-            style="width: 280px"
-            :prefix-icon="Search"
-            @keyup.enter="search"
-            @clear="search"
-          />
           <div class="filter-actions">
-            <el-button type="primary" :icon="Search" @click="search">搜索</el-button>
             <el-button @click="reset">重置</el-button>
           </div>
         </div>
@@ -125,8 +108,8 @@ onMounted(() => {
 
       <div class="result-summary">
         <span>共找到 <strong>{{ total }}</strong> 所院校</span>
-        <span v-if="filters.province || filters.level || filters.type || filters.keyword" class="active-filter">
-          当前筛选：{{ [filters.province, filters.level, filters.type, filters.keyword].filter(Boolean).join(' · ') }}
+        <span v-if="filters.province || filters.level || filters.type" class="active-filter">
+          当前筛选：{{ [filters.province, filters.level, filters.type].filter(Boolean).join(' · ') }}
         </span>
       </div>
 

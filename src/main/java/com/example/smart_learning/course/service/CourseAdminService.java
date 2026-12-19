@@ -37,7 +37,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.example.smart_learning.search.sync.SearchSyncPublisher;
 
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -53,7 +52,6 @@ public class CourseAdminService {
     private final CourseLessonRepository lessonRepository;
     private final DataScopeService dataScopeService;
     private final AuditService auditService;
-    private final SearchSyncPublisher searchSyncPublisher;
 
     public CourseAdminService(CourseRepository courseRepository,
                               TeacherRepository teacherRepository,
@@ -61,8 +59,7 @@ public class CourseAdminService {
                               CourseChapterRepository chapterRepository,
                               CourseLessonRepository lessonRepository,
                               DataScopeService dataScopeService,
-                              AuditService auditService,
-                              SearchSyncPublisher searchSyncPublisher) {
+                              AuditService auditService) {
         this.courseRepository = courseRepository;
         this.teacherRepository = teacherRepository;
         this.courseTeacherRepository = courseTeacherRepository;
@@ -70,7 +67,6 @@ public class CourseAdminService {
         this.lessonRepository = lessonRepository;
         this.dataScopeService = dataScopeService;
         this.auditService = auditService;
-        this.searchSyncPublisher = searchSyncPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +94,6 @@ public class CourseAdminService {
         course = courseRepository.save(course);
         replaceTeachers(course.getId(), request.teacherIds());
         auditService.record("COURSE_CREATE", "COURSE", course.getId(), null, toDto(course));
-        searchSyncPublisher.courseUpsert(course.getId());
         return toDto(course);
     }
 
@@ -111,7 +106,6 @@ public class CourseAdminService {
         course = courseRepository.save(course);
         replaceTeachers(course.getId(), request.teacherIds());
         auditService.record("COURSE_UPDATE", "COURSE", id, before, toDto(course));
-        searchSyncPublisher.courseUpsert(id);
         return toDto(course);
     }
 
@@ -131,7 +125,6 @@ public class CourseAdminService {
         courseTeacherRepository.deleteByCourseId(id);
         courseRepository.delete(course);
         auditService.record("COURSE_DELETE", "COURSE", id, before, null);
-        searchSyncPublisher.courseDelete(id);
     }
 
     @Transactional
@@ -145,7 +138,6 @@ public class CourseAdminService {
         course.setStatus(status);
         course = courseRepository.save(course);
         auditService.record("COURSE_PUBLISH", "COURSE", id, before, toDto(course));
-        searchSyncPublisher.courseUpsert(id);
         return toDto(course);
     }
 

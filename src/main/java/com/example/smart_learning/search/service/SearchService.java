@@ -27,7 +27,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+//搜索主逻辑：BM25、字段权重、跨类型混排、拼音纠错、高亮、kNN 语义搜索、分页窗口限制
 /**
  * 课程/院校统一搜索入口。
  * 当前能力：BM25 全文检索 + IK 中文分词 + 高亮 + 状态过滤 + 拼音纠错 + 语义 kNN。

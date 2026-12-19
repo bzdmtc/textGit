@@ -45,7 +45,7 @@ public class University extends BaseEntity {
     @Column(length = 255)
     private String website;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String introduction;
 
     @Column(nullable = false)

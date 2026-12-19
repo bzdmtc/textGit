@@ -52,6 +52,7 @@ app:
     university-alias: sl_university
     demo-index: sl_demo_page_v1
     sync:
+      # Canal Server 投递 MySQL binlog 变更的 Kafka topic（需与 docker/canal 配置一致）
       topic: search-sync
     embedding:
       enabled: ${SEARCH_EMBEDDING_ENABLED:true}
@@ -78,14 +79,15 @@ app:
     event-retention-days: ${ANALYTICS_EVENT_RETENTION_DAYS:180}
   datasource:
     master:
-      url: jdbc:sqlserver://localhost:1433;databaseName=smart_learning;encrypt=true;trustServerCertificate=true
+      url: jdbc:mysql://localhost:3306/smart_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
       username: ${DB_MASTER_USERNAME:smart_learning_app}
       password: ${DB_MASTER_PASSWORD:}
       maximum-pool-size: 10
       minimum-idle: 2
     read:
-      url: jdbc:sqlserver://localhost:1433;databaseName=smart_learning_read;encrypt=true;trustServerCertificate=true
-      username: ${DB_READ_USERNAME:smart_learning_read}
+      # 本机演示默认与主库同库；如需独立只读库，把库名改为 smart_learning_read 并配置只读账号
+      url: jdbc:mysql://localhost:3306/smart_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+      username: ${DB_READ_USERNAME:smart_learning_app}
       password: ${DB_READ_PASSWORD:}
       maximum-pool-size: 10
       minimum-idle: 2

@@ -101,7 +101,7 @@ smart_learning/
 │   │   ├── document/                      # Course/University/DemoPage 索引文档
 │   │   ├── dto/                           # Search/Suggest/DeepPage/Rebuild DTO
 │   │   ├── service/                       # 检索、联想、索引维护、深分页、语义 embedding
-│   │   ├── sync/                          # Kafka search-sync 双写
+│   │   ├── sync/                          # Canal binlog → Kafka search-sync 消费
 │   │   └── controller/                    # 公开搜索/联想、后台重建/造数
 │   └── system/controller/SystemController.java # 主/从路由自检、Kafka 生产者冒烟
 ├── src/main/resources/
@@ -362,7 +362,7 @@ frontend/src/
 | `frontend/scripts/trade-ui-smoke.cjs` | 浏览器 UI 全链路（Playwright/Edge），截图输出到 `frontend/screenshots/` |
 | `scripts/sync-read-db.sql` | 主库备份还原到只读从库（重置数据后需重新执行） |
 
-> 时间约定：`DATETIME2` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 二次时区换算导致 SQL 时间比较（订单超时、券有效期）错位。前端通过 `utils/format.ts` 转为本地时间展示。
+> 时间约定：`DATETIME(3)` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 二次时区换算导致 SQL 时间比较（订单超时、券有效期）错位。前端通过 `utils/format.ts` 转为本地时间展示。
 
 ## 四之二、模块 4：秒杀代码地图
 
@@ -673,10 +673,10 @@ frontend/src/
 | `search/service/SearchService` | BM25 检索、高亮、错别字纠正、语义 kNN |
 | `search/service/SuggestService` | 搜索联想（phrase_prefix + 拼音） |
 | `search/service/SearchIndexService` | 索引/别名初始化、全量重建、单条 upsert/delete |
-| `search/service/DeepPageService` | `range` / `search_after` / `from` 深分页对比 |
+| `search/service/DeepPageService` | `search_after` 游标深分页实验 |
 | `search/service/EmbeddingService` | bge-m3 embedding 调用，失败 30 秒熔断并降级 BM25 |
 | `search/service/DemoSeedService` | 深分页演示数据造数 |
-| `search/sync/*` | 业务事务提交后经 Kafka `search-sync` 双写 ES |
+| `search/sync/*` | SearchSyncConsumer 消费 Canal 投递到 Kafka `search-sync` 的 binlog 变更，重建/删除 ES 文档 |
 | `search/controller/PublicSearchController` | `/api/v1/public/search*` |
 | `search/controller/SearchAdminController` | 后台重建/造数 |
 | `src/main/resources/search/*.json` | 课程/院校/演示索引 mapping |
@@ -696,13 +696,13 @@ frontend/src/
 |---|---|---|
 | `/api/v1/public/search` | 搜索 | 课程/院校全文搜索，`degraded` 标识降级 |
 | `/api/v1/public/search/suggest` | 搜索 | 搜索联想 |
-| `/api/v1/public/search/demo/deep-page` | 搜索 | 深分页实验（`range` / `search_after` / `from`） |
+| `/api/v1/public/search/demo/deep-page` | 搜索 | 深分页实验（`search_after` 游标翻页） |
 | `/api/v1/admin/search/course/rebuild` | 搜索 | 重建课程索引 |
 | `/api/v1/admin/search/university/rebuild` | 搜索 | 重建院校索引 |
 | `/api/v1/admin/search/demo/seed` | 搜索 | 生成深分页演示数据 |
 | `/search` | 搜索 | 前台搜索结果页 |
 
-基础设施：Elasticsearch 9.5.7 + IK + 拼音插件（`docker-compose.yml` 的 `elasticsearch` 服务，9200）；索引/别名 `sl_course`、`sl_university`；双写经 Kafka `search-sync`；语义检索依赖本机 embedding 服务（11434）。
+基础设施：Elasticsearch 9.5.7 + IK + 拼音插件（`docker-compose.yml` 的 `elasticsearch` 服务，9200）；索引/别名 `sl_course`、`sl_university`；增量同步经 Canal 订阅 binlog → Kafka `search-sync`；语义检索依赖本机 embedding 服务（11434）。
 
 降级：ES 未启动时 `SearchIndexInitializer` 只告警，公开搜索接口返回 `degraded=true` 和空结果，不影响其他业务。详见 [search.md](search.md)。
 

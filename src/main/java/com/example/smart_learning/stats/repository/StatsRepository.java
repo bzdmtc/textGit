@@ -70,13 +70,13 @@ public class StatsRepository {
     @SuppressWarnings("unchecked")
     public List<Object[]> ordersByDay(LocalDateTime start, LocalDateTime end) {
         return entityManager.createNativeQuery("""
-                        SELECT CAST(DATEADD(HOUR, 8, paid_at) AS DATE) AS stat_date,
+                        SELECT DATE(DATE_ADD(paid_at, INTERVAL 8 HOUR)) AS stat_date,
                                COUNT(*) AS order_count,
                                COALESCE(SUM(pay_amount), 0) AS sales_amount
                         FROM orders
                         WHERE status IN ('PAID','COMPLETED')
                           AND paid_at >= :start AND paid_at < :end
-                        GROUP BY CAST(DATEADD(HOUR, 8, paid_at) AS DATE)
+                        GROUP BY DATE(DATE_ADD(paid_at, INTERVAL 8 HOUR))
                         ORDER BY stat_date
                         """)
                 .setParameter("start", start)
@@ -87,11 +87,11 @@ public class StatsRepository {
     @SuppressWarnings("unchecked")
     public List<Object[]> usersByDay(LocalDateTime start, LocalDateTime end) {
         return entityManager.createNativeQuery("""
-                        SELECT CAST(DATEADD(HOUR, 8, created_at) AS DATE) AS stat_date,
+                        SELECT DATE(DATE_ADD(created_at, INTERVAL 8 HOUR)) AS stat_date,
                                COUNT(*) AS user_count
                         FROM sys_user
                         WHERE created_at >= :start AND created_at < :end
-                        GROUP BY CAST(DATEADD(HOUR, 8, created_at) AS DATE)
+                        GROUP BY DATE(DATE_ADD(created_at, INTERVAL 8 HOUR))
                         ORDER BY stat_date
                         """)
                 .setParameter("start", start)
@@ -102,12 +102,12 @@ public class StatsRepository {
     @SuppressWarnings("unchecked")
     public List<Object[]> enrollmentsByDay(LocalDateTime start, LocalDateTime end) {
         return entityManager.createNativeQuery("""
-                        SELECT CAST(DATEADD(HOUR, 8, enrolled_at) AS DATE) AS stat_date,
+                        SELECT DATE(DATE_ADD(enrolled_at, INTERVAL 8 HOUR)) AS stat_date,
                                COUNT(*) AS enrollment_count
                         FROM user_course
                         WHERE status = 'ACTIVE'
                           AND enrolled_at >= :start AND enrolled_at < :end
-                        GROUP BY CAST(DATEADD(HOUR, 8, enrolled_at) AS DATE)
+                        GROUP BY DATE(DATE_ADD(enrolled_at, INTERVAL 8 HOUR))
                         ORDER BY stat_date
                         """)
                 .setParameter("start", start)
@@ -118,7 +118,7 @@ public class StatsRepository {
     @SuppressWarnings("unchecked")
     public List<Object[]> hotCourses(LocalDateTime start, LocalDateTime end) {
         return entityManager.createNativeQuery("""
-                        SELECT TOP 6 oi.course_id,
+                        SELECT oi.course_id,
                                MAX(oi.course_title_snapshot) AS title,
                                MAX(c.subject) AS subject,
                                COUNT(*) AS sales_count,
@@ -130,6 +130,7 @@ public class StatsRepository {
                           AND o.paid_at >= :start AND o.paid_at < :end
                         GROUP BY oi.course_id
                         ORDER BY sales_amount DESC
+                        LIMIT 6
                         """)
                 .setParameter("start", start)
                 .setParameter("end", end)

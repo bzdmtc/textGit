@@ -38,16 +38,37 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # 宿主机（后端）用 localhost:9092；同 compose 网络的容器（canal-server）用 kafka:29092
+      KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
+
+  # Canal：订阅 MySQL binlog（course / university / university_major），
+  # 以 flat JSON 投递到 Kafka topic search-sync，由后端 SearchSyncConsumer 重建 ES 文档。
+  # 前提：MySQL 已开启 binlog（ROW 格式）并创建 canal 账号（见 scripts/init-databases.sql）。
+  canal:
+    image: canal/canal-server:v1.1.8
+    container_name: smart-learning-canal
+    restart: unless-stopped
+    depends_on:
+      - kafka
+    ports:
+      - "11111:11111"
+    extra_hosts:
+      # 让容器能访问宿主机 MySQL（Windows/Mac Docker Desktop 内置，Linux 需要这条映射）
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./docker/canal/conf/canal.properties:/home/admin/canal-server/conf/canal.properties:ro
+      # 目录可写：Canal 会把订阅位点持久化为本地 h2 文件（已在 .gitignore 中忽略）
+      - ./docker/canal/conf/example:/home/admin/canal-server/conf/example
 
 volumes:
   esdata:

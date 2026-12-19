@@ -8,8 +8,8 @@
 | 搜索联想 | 已完成 | `match_phrase_prefix`，标题 + 拼音字段 |
 | 关键词高亮 | 已完成 | `highlight` 返回 `<em class="hl">`，后端 Jsoup 白名单清洗 |
 | 错别字搜索 | 已完成 | 拼音字段同音匹配 + “您是不是想找”纠正提示 |
-| 深分页（1000 万 / 410 万后 10 条） | 已完成 | `range` / PIT `search_after` / `from+size` 对比 |
-| 业务库 → ES 双写 | 已完成 | 事务提交后 Kafka `search-sync`，消费者幂等 upsert |
+| 深分页（1000 万 / 410 万后 10 条） | 已完成 | `search_after` 游标翻页 |
+| 业务库 → ES 同步 | 已完成 | Canal 订阅 MySQL binlog（ROW）→ Kafka `search-sync` → 消费者按主键幂等 upsert |
 | 语义搜索 | 已完成 | 本机 bge-m3 ONNX（CPU）+ ES kNN，失败降级 BM25 |
 
 ## 2. 代码结构
@@ -20,7 +20,7 @@ com.example.smart_learning.search
 ├── document/     CourseDocument、UniversityDocument、DemoPageDocument
 ├── dto/          SearchResultDto、SearchItemDto、SuggestItemDto、DeepPageResult …
 ├── service/      SearchService、SuggestService、SearchIndexService、DemoSeedService、DeepPageService
-├── sync/         SearchSyncEvent、Publisher、KafkaBridge、Consumer
+├── sync/         SearchSyncConsumer（消费 Canal binlog 消息，按主键重建/删除 ES 文档）
 └── controller/   PublicSearchController、SearchAdminController
 ```
 
@@ -64,7 +64,7 @@ mapping 文件：`src/main/resources/search/*.json`。
 ```
 GET /api/v1/public/search?q=考研英语&type=all|course|university&page=1&size=10
 GET /api/v1/public/search/suggest?q=考&type=all&size=8
-GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=range|search_after|from&q=考研英语
+GET /api/v1/public/search/demo/deep-page?afterId=4100000&size=10&q=考研英语
 ```
 
 后台接口（需要 course/edit、university/edit 权限）：
@@ -99,21 +99,49 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 }
 ```
 
-## 6. 双写链路
+## 6. 同步链路（Canal → Kafka → 消费者）
 
 ```
-后台保存/上下架/删除课程或院校
-  └─ 业务事务提交（@Transactional）
-       └─ @TransactionalEventListener(AFTER_COMMIT)
-            └─ 专用线程池发送 Kafka topic search-sync（key=course:12）
-                 └─ SearchSyncConsumer 幂等 upsert/delete ES（_id=course:12）
+任意方式改库（后台保存/上下架/删除课程或院校、审计恢复、直接 SQL）
+  └─ MySQL binlog（ROW 格式）
+       └─ Canal Server 订阅（filter: course / university / university_major）
+            └─ 投递 Kafka topic search-sync（flat message JSON）
+                 └─ SearchSyncConsumer 解析表名 + 主键
+                      └─ SearchIndexService 幂等 upsert/delete ES（_id=course:12）
 ```
 
-- 发送失败不影响主业务，日志告警，由全量重建兜底；
+- 业务代码不再手动发布同步事件（原 `SearchSyncPublisher` / `SearchSyncKafkaBridge` / `SearchSyncEvent` 已删除），
+  写库即同步，不会漏调；
+- 表 → 索引映射：
+  - `course`：INSERT/UPDATE → `indexCourse(id)`；DELETE → `deleteCourse(id)`
+  - `university`：INSERT/UPDATE → `indexUniversity(id)`；DELETE → `deleteUniversity(id)`
+  - `university_major`：增删改 → 取 `university_id` 重建院校文档（`majorCount` 会变化）
+- 同一消息内同一主键去重后只重建一次；毒消息只记日志不抛出，由全量重建兜底；
 - 项目全局 `spring.kafka.listener.auto-startup=false`，搜索消费者使用
   `@KafkaListener(autoStartup = "true")` 单独开启；
-- 删除课程/院校发 `DELETE`；上下架发 `UPSERT`，查询侧靠状态过滤；
-- 全量初始化：应用启动时若索引为空，自动从主库导入。
+- 全量初始化：应用启动时若索引为空，自动从主库导入；Canal 只负责增量，不重放历史。
+
+### 前置条件与部署
+
+1. **MySQL 开启 binlog**（MySQL 8 默认已开启，需确认）：
+   ```sql
+   SHOW VARIABLES LIKE 'log_bin';          -- 需为 ON
+   SHOW VARIABLES LIKE 'binlog_format';    -- 需为 ROW
+   SHOW VARIABLES LIKE 'binlog_row_image'; -- 需为 FULL
+   SHOW VARIABLES LIKE 'server_id';        -- 需非 0
+   ```
+   未开启时在 `my.ini` 的 `[mysqld]` 下加 `server-id=1`、`log-bin=mysql-bin`、`binlog_format=ROW`、
+   `binlog_row_image=FULL` 并重启 MySQL。
+2. **订阅账号**（`scripts/init-databases.sql` 已包含）：
+   ```sql
+   CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED BY 'pass4Canal';
+   GRANT SELECT, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';
+   ```
+3. **启动 Canal**：`docker compose up -d canal`（会同时确保 Kafka 已启动）。
+   - 配置：`docker/canal/conf/canal.properties`、`docker/canal/conf/example/instance.properties`
+   - Canal 容器通过 `host.docker.internal:3306` 访问宿主机 MySQL；通过 `kafka:29092` 投递到同 compose 网络的 Kafka
+   - 订阅位点持久化在 `docker/canal/conf/example/h2.mv.db`（已忽略提交）
+   - 后端仍连宿主机 `localhost:9092`；排查 Canal 可看日志：`docker logs smart-learning-canal`
 
 ## 7. 深分页实验
 
@@ -123,24 +151,20 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 python scripts/seed-demo-es.py --count 10000000 --threads 4 --batch 5000
 ```
 
-取第 410 万条之后的 10 条（全文检索 + 深分页）：
+取第 410 万条之后的 10 条（全文检索 + `search_after` 深分页）：
 
 ```bash
-curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&mode=search_after&q=%E8%80%83%E7%A0%94%E8%8B%B1%E8%AF%AD"
+curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&size=10&q=%E8%80%83%E7%A0%94%E8%8B%B1%E8%AF%AD"
 ```
 
-`q` 非空时，三种模式都会先在 `title` / `content` 上做 `multi_match` 全文检索，再按 id 做深翻页；`q` 为空时保留原来的 `match_all` / id 对照实验。前端 `/search/deep-page` 默认带 `q=考研`，可在页面清空做纯游标对比。
+实现说明：
 
-三种模式对比：
+- 仅保留 `search_after` 游标翻页：按 `id` 升序排序，把 `afterId` 作为排序值游标（`searchAfter(FieldValue.of(afterId))`）取其后 `size` 条，每页开销恒定，适合深翻页；
+- `q` 非空时先在 `title` / `content` 上做 `multi_match` 全文检索，再按 id 做深翻页；`q` 为空时退化为 `match_all` 的纯游标翻页；
+- 前端 `/search/deep-page` 默认带 `q=考研`，可在页面清空做纯 id 游标翻页；
+- 限制：`search_after` 不能随机跳页，游标必须来自上一页最后一条（或已知排序值）；若产品需要“跳页”，必须限制页深或改游标。
 
-| mode | 原理 | 结果 |
-|---|---|---|
-| `range` | `id > 4100000` + 按 id 升序取 10 条；`q` 非空时先做全文过滤 | 毫秒级，等价“按主键定位第 N 条之后” |
-| `search_after` | 游标翻页，排序值作下一页游标；`q` 非空时先做全文过滤 | 每页开销恒定，不能随机跳页 |
-| `from` | `from=4100000&size=10`；`q` 非空时先做全文过滤 | 默认 `max_result_window=10000` 直接报错；调大后协调节点归并成本极高 |
-
-> 注意：`range` 方案要求排序键连续、可比较；产品若需要“跳页”必须限制页深或改游标。  
-> 2026-12-14 新增 `q` 全文过滤参数；本轮因本机 Elasticsearch 未启动，未重新跑 1000 万真实耗时，启动 ES 后需按上面的 curl 再验收一次。
+> 2026-12-14 新增 `q` 全文过滤参数；2026-12-15 移除 `range` / `from+size` 对比模式，接口与页面仅保留 `search_after`。
 
 ## 8. 语义搜索
 
@@ -155,7 +179,7 @@ curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&
 
 工作方式：
 
-1. 全量重建/增量双写时，课程用 `title + subtitle + description`、院校用
+1. 全量重建/增量同步时，课程用 `title + subtitle + description`、院校用
    `name + province + city + level + type + introduction` 生成向量写入 `embedding`；
 2. 搜索请求带 `semantic=true` 时，先调用 embedding 服务生成查询向量，用 ES kNN 检索；
 3. embedding 服务不可用时自动降级 BM25（30 秒熔断，避免每次搜索等超时）；
@@ -172,13 +196,13 @@ curl "http://localhost:8080/api/v1/public/search?q=适合零基础数学的课&t
 ## 9. 本地启动顺序
 
 ```bash
-# 1) 中间件（Elasticsearch、Redis、Kafka，Docker）
+# 1) 中间件（Elasticsearch、Redis、Kafka、Canal，Docker）
 docker compose up -d
 
 # 2) bge-m3 embedding 服务（Windows，端口 11434）
 scripts\start-embedding.bat
 
-# 3) 后端（需 SQL Server、Redis、Kafka 已启动）
+# 3) 后端（需 MySQL 已开启 binlog、Redis、Kafka 已启动）
 java -jar target/smart_learning-0.0.1-SNAPSHOT.jar
 
 # 4) 前端
@@ -187,7 +211,7 @@ cd frontend && npm run dev
 
 访问 `http://localhost:5173/search`。
 
-## 10. 验收结果（2026-12-07）
+## 10. 验收结果（2026-12-15 复测深分页）
 
 | 用例 | 结果 |
 |---|---|
@@ -197,11 +221,10 @@ cd frontend && npm run dev
 | 院校错别字“北京大鞋” | 首条“北京大学”，corrected 提示正确 |
 | 语义“适合零基础数学的课” | 首条“考研数学一强化班”，156ms |
 | 院校语义“工科强校” | 清华大学、浙江大学、上海交通大学 |
-| 深分页 range | 返回 id 4100001–4100010，273ms |
-| 深分页 search_after | 同样结果，28ms |
-| 深分页 from=4100000 | 报 `Result window is too large`，符合预期 |
+| 深分页 search_after（q=考研，afterId=4100000） | 返回 id 4100001–4100010，282ms |
+| 深分页 search_after（q 为空，afterId=9990000） | 返回 id 9990001–9990005，73ms |
 | 后台改课程标题 | ES `_version` 递增、标题同步，搜索新词命中 |
-| 1000 万 demo 数据 | 10,000,000 条，索引约 663MB |
+| 1000 万 demo 数据 | 10,000,000 条，索引约 943MB，造数耗时约 220s |
 
 > ES 9 的 `dense_vector` 在 `_source` 中可能不回显（BBQ 量化/合成 source），
 > 不影响 kNN 检索；验证以语义搜索结果为准。
@@ -211,7 +234,7 @@ cd frontend && npm run dev
 - 公开搜索只覆盖课程、院校；文章/资料/讲师/题目未接入；
 - 联想未做 Redis 热词缓存与独立限流，高 QPS 场景需补；
 - 语义搜索已实现（bge-m3 embedding + kNN + BM25 降级），但尚未做系统化的召回率/延迟评测；
-- 深分页的 `q` 模式目前按 id 排序（不是按相关度排序）；若要对相关度做深分页，需要 PIT + `search_after`；
+- 深分页实验目前按 id 排序（不是按相关度排序）；若要对相关度做深分页，需要 PIT + `search_after`；
 - 1000 万实验数据独立索引，演示完可删除：
 
 ```bash

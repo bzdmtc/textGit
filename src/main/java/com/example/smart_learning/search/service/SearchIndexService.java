@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
  * 搜索索引维护：索引/别名初始化、全量重建、单条增量写入。
  * 全量重建读主库，避免从库延迟导致索引缺数据。
  */
+//索引 / 别名初始化、启动自动导入、全量重建、单条幂等 upsert/delete、DB→Document 转换
 @Service
 @Master
 public class SearchIndexService {
@@ -134,7 +135,7 @@ public class SearchIndexService {
                 System.currentTimeMillis() - start);
     }
 
-    /** 双写：课程新增/编辑/上下架后调用，按业务主键幂等覆盖。 */
+    /** Canal 订阅到 course 表 binlog 后调用，按业务主键幂等覆盖。 */
     public void indexCourse(Long courseId) throws java.io.IOException {
         Course course = courseRepository.findById(courseId).orElse(null);
         if (course == null) {
@@ -149,7 +150,7 @@ public class SearchIndexService {
         client.delete(d -> d.index(props.getCourseAlias()).id(courseDocId(courseId)));
     }
 
-    /** 双写：院校新增/编辑/状态变更后调用。 */
+    /** Canal 订阅到 university / university_major 表 binlog 后调用。 */
     public void indexUniversity(Long universityId) throws java.io.IOException {
         University university = universityRepository.findById(universityId).orElse(null);
         if (university == null) {

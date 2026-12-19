@@ -76,4 +76,9 @@ export const userApi = {
   auditTargetTypes() {
     return http.get<ApiResponse<string[]>>('/admin/audit-logs/target-types')
   },
+  restoreAuditLog(id: number) {
+    return http.post<ApiResponse<{ targetType: string; targetId: string; action: string; message: string }>>(
+      `/admin/audit-logs/${id}/restore`,
+    )
+  },
 }

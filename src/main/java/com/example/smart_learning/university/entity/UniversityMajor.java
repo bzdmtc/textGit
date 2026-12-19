@@ -46,7 +46,7 @@ public class UniversityMajor extends BaseEntity {
     @Column(name = "exam_subjects", length = 255)
     private String examSubjects;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String introduction;
 
     @Column(nullable = false)

@@ -94,10 +94,10 @@ docker compose up -d kafka        # Kafka 4.x KRaft 单节点，端口 9092
 node scripts/seckill-smoke.mjs       # 活动创建/预热 → 抢购 → 轮询建单 → 支付 → 记录 PAID
 node scripts/seckill-concurrency.mjs # 20 用户 × 10 并发抢 10 个名额：恰好 10 单、不超卖、无重复
 # 清理测试数据（含临时用户、秒杀订单/记录并回补库存）
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-seckill-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-seckill-data.sql
 ```
 
-> sqlcmd 读取含中文的脚本必须加 `-f 65001`；否则会按本地代码页解码，导致整批 SQL 不执行且不报错。
+> mysql 客户端读取含中文的脚本请加 `--default-character-set=utf8mb4`，否则会按本地代码页解码导致中文乱码。
 
 并发脚本会通过后台接口创建临时用户与活动，结束后清理；也可在 `smart_learning` 库直接核对：
 

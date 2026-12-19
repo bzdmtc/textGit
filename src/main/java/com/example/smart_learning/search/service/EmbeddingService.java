@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 调用本机 embedding 服务（兼容 Ollama /api/embed）。
  * 失败后 30 秒内短路，避免每次搜索都等超时；由调用方降级为纯 BM25。
  */
+//调用本机 bge-m3 embedding 服务（`/api/embed`），失败 30s 熔断
 @Service
 public class EmbeddingService {
 

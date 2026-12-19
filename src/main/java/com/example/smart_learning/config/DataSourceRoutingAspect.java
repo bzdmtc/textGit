@@ -11,6 +11,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+//既有 AOP 切面：@ReadOnly / @Master 注解切换主从数据源
 @Aspect
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

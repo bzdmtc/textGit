@@ -1,6 +1,6 @@
 import http from './http'
 import type { ApiResponse } from '@/types'
-
+//`searchApi.search / suggest / deepPage`，`baseURL=/api/v1`
 export interface SearchItem {
   type: 'course' | 'university'
   id: number
@@ -54,9 +54,9 @@ export const searchApi = {
   suggest(params: { q: string; type?: string; size?: number }) {
     return http.get<ApiResponse<SuggestItem[]>>('/public/search/suggest', { params })
   },
-  // 深分页实验：mode 支持 range / search_after / from
+  // 深分页实验：仅使用 search_after 游标翻页
   // q 非空时先做标题/正文全文检索，再按 id 深翻页
-  deepPage(params: { afterId: number; size: number; mode: string; q?: string }) {
+  deepPage(params: { afterId: number; size: number; q?: string }) {
     return http.get<ApiResponse<DeepPageResult>>('/public/search/demo/deep-page', { params })
   },
 }

@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { contentAdminApi, type MaterialPayload } from '@/api/content'
 import type { Material } from '@/types'
+import type { StoredFile } from '@/api/upload'
 import FileUploader from '@/components/FileUploader.vue'
 
 const materials = ref<Material[]>([])
@@ -54,6 +55,10 @@ function openEdit(material: Material) {
     status: material.status,
   })
   dialogVisible.value = true
+}
+
+function onUploaded(file: StoredFile) {
+  form.fileSize = file.size
 }
 
 async function save() {
@@ -154,6 +159,8 @@ onMounted(load)
             category="material"
             accept=".pdf,.zip,.txt,.doc,.docx,.ppt,.pptx"
             label="上传资料"
+            chunked
+            @uploaded="onUploaded"
           />
         </el-form-item>
         <el-form-item label="文件大小">

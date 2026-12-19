@@ -6,6 +6,7 @@ import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -26,7 +27,7 @@ class RequestValidationTest {
         assertFalse(conflict.getBody().message().contains("internal sql details"));
         assertEquals(413, errors.handleLargeFile(new MaxUploadSizeExceededException(1)).getStatusCode().value());
         var missing = new MissingServletRequestParameterException("page", "int");
-        assertEquals(HttpStatus.BAD_REQUEST, errors.handleUnexpected(missing).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, errors.handleUnexpected(missing, new MockHttpServletRequest()).getStatusCode());
     }
 
     @Test

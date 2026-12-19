@@ -1,24 +1,16 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+
 import { searchApi, type DeepPageResult } from '@/api/search'
 
-// 默认位置取 1000 万条演示数据的中部，确保 from+size 必然超过 10000 窗口限制
+//深分页实验页：关键词、afterId、size、运行 search_after
+// 默认位置取 1000 万条演示数据的中部，演示 search_after 深翻页
 const afterId = ref(4100000)
 const size = ref(10)
 // 默认带全文关键词：模拟“全文检索命中后，再取 410 万后的 10 条”
 const keyword = ref('考研')
 const loading = ref(false)
-const runs = ref<DeepPageResult[]>([])
-
-const modes = [
-  { value: 'range', label: 'range（范围定位）' },
-  { value: 'search_after', label: 'search_after（游标）' },
-  { value: 'from', label: 'from + size（传统翻页）' },
-]
-
-function labelOf(mode: string) {
-  return modes.find((item) => item.value === mode)?.label ?? mode
-}
+const result = ref<DeepPageResult | null>(null)
 
 // 后端在查询异常时不会抛 HTTP 错误，而是把原因写进 note
 function isFailed(run: DeepPageResult) {
@@ -29,20 +21,16 @@ function setAfterId(value: number) {
   afterId.value = value
 }
 
-async function runAll() {
+async function runSearchAfter() {
   loading.value = true
-  runs.value = []
+  result.value = null
   try {
-    // 顺序执行，避免三种查询互相争抢 ES 资源影响耗时对比
-    for (const mode of modes) {
-      const response = await searchApi.deepPage({
-        afterId: afterId.value,
-        size: size.value,
-        mode: mode.value,
-        q: keyword.value.trim(),
-      })
-      runs.value.push(response.data.data)
-    }
+    const response = await searchApi.deepPage({
+      afterId: afterId.value,
+      size: size.value,
+      q: keyword.value.trim(),
+    })
+    result.value = response.data.data
   } finally {
     loading.value = false
   }
@@ -54,7 +42,7 @@ async function runAll() {
     <section class="hero">
       <router-link to="/search" class="back">← 返回搜索</router-link>
       <h1>深分页实验</h1>
-      <p><code>sl_demo_page_v1</code> · 1000 万条演示数据 · 全文检索 + 深分页</p>
+      <p><code>sl_demo_page_v1</code> · 1000 万条演示数据 · 全文检索 + <code>search_after</code> 深分页</p>
 
       <div class="controls">
         <label>
@@ -62,7 +50,7 @@ async function runAll() {
           <el-input
             v-model="keyword"
             clearable
-            placeholder="留空只看 id 游标对比"
+            placeholder="留空则只按 id 游标翻页"
             style="width: 220px"
           />
         </label>
@@ -74,8 +62,8 @@ async function runAll() {
           <span>每页条数</span>
           <el-input-number v-model="size" :min="1" :max="100" controls-position="right" />
         </label>
-        <el-button type="primary" size="large" :loading="loading" @click="runAll">
-          运行三种模式对比
+        <el-button type="primary" size="large" :loading="loading" @click="runSearchAfter">
+          运行 search_after 查询
         </el-button>
       </div>
 
@@ -87,33 +75,28 @@ async function runAll() {
       </div>
     </section>
 
-    <div v-if="runs.length" class="compare">
-      <article
-        v-for="run in runs"
-        :key="run.mode"
-        class="mode-card"
-        :class="{ failed: isFailed(run) }"
-      >
+    <div v-if="result" class="compare">
+      <article class="mode-card" :class="{ failed: isFailed(result) }">
         <header class="mode-head">
-          <span class="mode-name">{{ labelOf(run.mode) }}</span>
-          <el-tag :type="isFailed(run) ? 'danger' : 'success'" size="small" effect="light">
-            {{ isFailed(run) ? '失败' : '成功' }}
+          <span class="mode-name">search_after（游标翻页）</span>
+          <el-tag :type="isFailed(result) ? 'danger' : 'success'" size="small" effect="light">
+            {{ isFailed(result) ? '失败' : '成功' }}
           </el-tag>
         </header>
 
         <div class="metrics">
           <div class="took">
-            <strong>{{ run.tookMs }}</strong><span>ms</span>
+            <strong>{{ result.tookMs }}</strong><span>ms</span>
           </div>
-          <div class="count">{{ run.items.length }} 条</div>
+          <div class="count">{{ result.items.length }} 条</div>
         </div>
 
         <p class="note">
-          {{ run.keyword ? `全文关键词：${run.keyword} · ` : '未指定关键词（match_all）· ' }}{{ run.note }}
+          {{ result.keyword ? `全文关键词：${result.keyword} · ` : '未指定关键词（match_all）· ' }}{{ result.note }}
         </p>
 
-        <ol v-if="run.items.length" class="items">
-          <li v-for="item in run.items.slice(0, 5)" :key="item.id">
+        <ol v-if="result.items.length" class="items">
+          <li v-for="item in result.items" :key="item.id">
             <span class="id">#{{ item.id }}</span>
             <span class="title">{{ item.title }}</span>
           </li>
@@ -123,7 +106,7 @@ async function runAll() {
 
     <el-empty
       v-else
-      :description="loading ? '查询中…' : '设置参数后点击「运行三种模式对比」'"
+      :description="loading ? '查询中…' : '设置参数后点击「运行 search_after 查询」'"
     />
   </div>
 </template>
@@ -210,7 +193,8 @@ async function runAll() {
 
 .compare {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
   gap: 16px;
   margin-top: 28px;
 }

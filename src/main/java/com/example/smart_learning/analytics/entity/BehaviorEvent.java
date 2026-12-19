@@ -54,7 +54,7 @@ public class BehaviorEvent extends BaseEntity {
     @Column(name = "duration_ms")
     private Integer durationMs;      // 停留时长，仅 DWELL 使用
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String metadata;         // 扩展 JSON
 
     @Column(name = "occurred_at", nullable = false)

@@ -16,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/public/search")
+//公开接口：搜索 / 联想 / 深分页
 public class PublicSearchController {
 
     private final SearchService searchService;
@@ -50,13 +51,12 @@ public class PublicSearchController {
     }
 
     /**
-     * 深分页实验接口：mode=range / search_after / from；q 非空时先做标题/正文全文检索。
+     * 深分页实验接口（search_after 游标翻页）；q 非空时先做标题/正文全文检索。
      */
     @GetMapping("/demo/deep-page")
     public ApiResponse<DeepPageResult> deepPage(@RequestParam(defaultValue = "4100000") long afterId,
                                                 @RequestParam(defaultValue = "10") int size,
-                                                @RequestParam(defaultValue = "range") String mode,
                                                 @RequestParam(name = "q", required = false) String q) {
-        return ApiResponse.success(deepPageService.deepPage(afterId, size, mode, q));
+        return ApiResponse.success(deepPageService.deepPage(afterId, size, q));
     }
 }

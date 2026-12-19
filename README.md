@@ -5,7 +5,7 @@
 ## 当前已实现
 
 - 前后端分离工程骨架（Spring Boot 4.2 + Vue 3 + TypeScript）
-- SQL Server 主从双数据源读写分离（`smart_learning` / `smart_learning_read`）
+- MySQL 8 主从双数据源读写分离（主库 `smart_learning`；本机演示默认读库同库，可配置独立只读库 `smart_learning_read`）
 - 禅道式权限分组：用户、分组、权限点、分组授权、用户分组、审计日志全部落库；分组列表按「ID/分组名称/分组描述/用户列表/操作」展示，可查看组内用户
 - 用户职位（`position`）：职位字典绑定默认权限分组；新增/编辑用户选择职位后自动带出对应分组，可手动调整，最终权限仍由分组并集决定
 - 账号密码 + 邮箱验证码两种登录；手机号/邮箱验证码注册（可设密码，注册后自动登录）
@@ -56,24 +56,25 @@
   - 后台用户画像页：列表 + 详情（画像快照 + Redis 实时特征），支持手动触发聚合
   - 详见 [docs/analytics.md](docs/analytics.md)
 - 后台页面：数据看板、权限分组、用户管理、审计日志、课程/讲师/文章/资料/Banner、订单、退款、优惠券、秒杀、评价审核、题库、试卷、院校库、用户画像
-- Flyway 迁移与种子数据（V1–V24）
+- Flyway 迁移与种子数据（V1–V25）
 
 ## 技术栈
 
-- 后端：Spring Boot 4.2.0、Java 17、Spring Security 7、Spring Data JPA、Flyway、SQL Server 2025
+- 后端：Spring Boot 4.2.0、Java 17、Spring Security 7、Spring Data JPA、Flyway、MySQL 8（mysql-connector-j）
 - 前端：Vue 3、Vite、TypeScript、Element Plus、Pinia、Vue Router、Axios
-- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列）、Elasticsearch 9.5.7（课程/院校搜索、IK 中文分词、拼音检索、语义搜索）
+- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列、搜索同步）、Elasticsearch 9.5.7（课程/院校搜索、IK 中文分词、拼音检索、语义搜索）、Canal 1.1.8（订阅 MySQL binlog 增量同步 ES）
 
-> 时间约定：数据库 `DATETIME2` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 被二次时区换算导致 SQL 时间比较错位。前端展示时统一转为本地时间。
+> 时间约定：数据库 `DATETIME(3)` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 被二次时区换算导致 SQL 时间比较错位。前端展示时统一转为本地时间。
 
 ## 环境要求
 
 - JDK 17
 - Node.js 22+
-- SQL Server 2025（本机实例 `localhost:1433`）
+- MySQL 8.0+（本机实例 `localhost:3306`，字符集 `utf8mb4`；ES 同步需要开启 binlog：`log_bin=ON`、`binlog_format=ROW`、`binlog_row_image=FULL`，MySQL 8 默认满足）
 - Redis 7+（`docker compose up -d redis`，映射本机 `6380`；开发默认密码 `pass4Redis`，生产环境请用环境变量覆盖）
-- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单必需）
+- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单与搜索同步必需）
 - Elasticsearch 9.5.7（`docker compose up -d elasticsearch`，自定义镜像已内置 IK 中文分词与拼音插件，映射本机 `9200`）
+- Canal 1.1.8（`docker compose up -d canal`，订阅 MySQL binlog 投递 Kafka 以增量同步 ES；配置在 `docker/canal/conf/`）
 
 ## 本地私有配置
 
@@ -94,47 +95,33 @@ JWT 密钥需为 Base64 编码、解码后至少 32 字节，可用 `openssl ran
 
 ## 数据库初始化
 
-主库 `smart_learning` 与从库 `smart_learning_read`：
+MySQL 8 实例中创建主库 `smart_learning` 与应用账号（密码请替换为强密码，并通过 `application-local.yml` 或环境变量配置给应用）：
 
 ```sql
-CREATE DATABASE smart_learning;
-CREATE DATABASE smart_learning_read;
+CREATE DATABASE IF NOT EXISTS smart_learning
+    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE USER IF NOT EXISTS 'smart_learning_app'@'%' IDENTIFIED BY '<MASTER_DB_PASSWORD>';
+GRANT ALL PRIVILEGES ON smart_learning.* TO 'smart_learning_app'@'%';
+FLUSH PRIVILEGES;
 ```
 
-应用账号（密码请替换为强密码，并通过 `application-local.yml` 或环境变量配置给应用）：
-
-```sql
-CREATE LOGIN smart_learning_app WITH PASSWORD = '<MASTER_DB_PASSWORD>', CHECK_POLICY = OFF;
-CREATE LOGIN smart_learning_read WITH PASSWORD = '<READ_DB_PASSWORD>', CHECK_POLICY = OFF;
-
-USE smart_learning;
-CREATE USER smart_learning_app FOR LOGIN smart_learning_app;
-ALTER ROLE db_owner ADD MEMBER smart_learning_app;
-
-USE smart_learning_read;
-CREATE USER smart_learning_read FOR LOGIN smart_learning_read;
-ALTER ROLE db_datareader ADD MEMBER smart_learning_read;
-```
-
-也可以使用脚本（通过 sqlcmd 变量传入密码）：
+也可以先替换 `scripts/init-databases.sql` 中的密码占位符再执行：
 
 ```bash
-sqlcmd -S localhost -E -C -i scripts/init-databases.sql \
-  -v MASTER_PASSWORD="<MASTER_DB_PASSWORD>" READ_PASSWORD="<READ_DB_PASSWORD>"
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 < scripts/init-databases.sql
 ```
 
-首次启动时 Flyway 只对主库执行迁移（当前 V1–V22）。开发环境可把主库备份还原到从库：
-
-```bash
-sqlcmd -S localhost -E -C -Q "BACKUP DATABASE smart_learning TO DISK=N'C:\temp\smart_learning.bak' WITH INIT"
-sqlcmd -S localhost -E -C -Q "RESTORE DATABASE smart_learning_read FROM DISK=N'C:\temp\smart_learning.bak' WITH REPLACE, MOVE N'smart_learning' TO N'C:\...\smart_learning_read.mdf', MOVE N'smart_learning_log' TO N'C:\...\smart_learning_read_log.ldf'"
-```
-
-生产环境请使用 SQL Server Always On 只读副本或事务复制，详见 `docs/read-write-splitting.md`。
+首次启动时 Flyway 只对主库执行迁移（当前 V1–V25，全部为 MySQL 方言），自动建表并灌入演示种子数据。
+`scripts/init-databases.sql` 同时会创建 Canal 订阅账号 `canal`（需要 `REPLICATION SLAVE, REPLICATION CLIENT, SELECT` 权限），
+密码需与 `docker/canal/conf/example/instance.properties` 一致；已有库可单独补执行其中 canal 账号那几行。
+本机演示默认读库也指向 `smart_learning`（`application.yml` 中 `app.datasource.read.url`），无需额外同步；
+如需独立只读库 `smart_learning_read`，按 `scripts/sync-read-db.sql` 中的 mysqldump 命令同步并修改读库配置。
+生产环境请使用 MySQL 主从复制，详见 `docs/read-write-splitting.md`。
 
 ## 启动
 
-秒杀需要 Redis 与 Kafka，搜索需要 Elasticsearch；首次使用先启动全部中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
+秒杀需要 Redis 与 Kafka，搜索需要 Elasticsearch 与 Canal；首次使用先启动全部中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
 
 ```bash
 docker compose up -d
@@ -142,6 +129,7 @@ docker compose up -d
 
 Redis 映射到本机 `6380`（与 6379 上的其他 Redis 实例隔离），密码为 `pass4Redis`。
 Elasticsearch 首次启动约 30–60 秒，`docker compose ps` 显示 `healthy` 后再启动后端；索引为空时后端会自动从主库全量重建。
+Canal 通过 binlog 把 `course` / `university` / `university_major` 的变更投递到 Kafka `search-sync`，同步说明与 binlog 要求见 `docs/search.md` 第 6 节。
 
 后端：
 
@@ -226,13 +214,13 @@ app:
 自动化验收脚本（API/UI 冒烟会创建订单，建议先重置交易数据）：
 
 ```bash
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-trade-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-trade-data.sql
 node scripts/trade-smoke.mjs              # 交易 API 全链路（领券→下单→支付→退款→审核）
 node scripts/trade-scheduler-test.mjs     # 超时关单 + 优惠券释放/过期
 node frontend/scripts/trade-ui-smoke.cjs  # 浏览器 UI 全链路（需前后端已启动）
 ```
 
-`reset-trade-data.sql` 会清空订单/退款/支付/选课/用户优惠券并恢复优惠券库存与课程学习人数，不影响课程与用户数据。注意：主从库同步后需重新执行 `scripts/sync-read-db.sql` 才能让前台只读数据同步。
+`reset-trade-data.sql` 会清空订单/退款/支付/选课/用户优惠券并恢复优惠券库存与课程学习人数，不影响课程与用户数据。默认读库与主库同库，重置后无需额外同步；如果配置了独立只读库 `smart_learning_read`，需重新执行 `scripts/sync-read-db.sql` 中的 mysqldump 命令。
 
 ## 秒杀演示流程
 
@@ -246,7 +234,7 @@ node frontend/scripts/trade-ui-smoke.cjs  # 浏览器 UI 全链路（需前后�
 node scripts/seckill-smoke.mjs        # 创建活动 → 抢购 → 建单 → 支付 → 记录 PAID
 node scripts/seckill-concurrency.mjs  # 20 用户 × 10 并发抢 10 个名额，断言不超卖、不重复
 # 清理冒烟产生的秒杀订单/记录/临时用户并回补库存（保留 V11 演示活动）
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-seckill-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-seckill-data.sql
 ```
 
 秒杀设计细节（Redis 键、Lua 返回码、Kafka 重试/死信、对账口径）见 [docs/seckill.md](docs/seckill.md)。
@@ -260,7 +248,7 @@ sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-seck
 5. 课程详情页展示已通过评价，课程评分按通过评价重算；个人中心「我的课程/我的收藏」可继续学习。
 
 ```bash
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-trade-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-trade-data.sql
 node scripts/learn-smoke.mjs       # API：购课 → 进度 → 笔记 → 收藏 → 评价 → 审核
 node frontend/scripts/learn-ui-smoke.cjs  # 浏览器 UI 全链路（需前后端已启动）
 ```
@@ -277,7 +265,7 @@ node frontend/scripts/learn-ui-smoke.cjs  # 浏览器 UI 全链路（需前后�
 6. 题库首页选择已发布试卷开始限时考试：倒计时结束自动交卷，交卷后服务端统一判分并生成成绩报告。
 
 ```bash
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-practice-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-practice-data.sql
 node scripts/practice-smoke.mjs            # API：建题/组卷/发布 → 练习判题 → 错题本 → 套卷判分 → 权限
 node frontend/scripts/practice-ui-smoke.cjs # 浏览器 UI 全链路（需前后端已启动）
 ```
@@ -294,7 +282,7 @@ node frontend/scripts/practice-ui-smoke.cjs # 浏览器 UI 全链路（需前后
 ```bash
 node scripts/university-smoke.mjs              # API：院校 CRUD → 前台检索 → 看板一致性 → 审计 → 权限
 node frontend/scripts/university-ui-smoke.cjs  # 浏览器 UI 全链路（需前后端已启动）
-sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-university-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-university-data.sql
 ```
 
 院校与看板设计细节见 [docs/university-stats.md](docs/university-stats.md)。
@@ -364,7 +352,7 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 | GET | `/api/v1/admin/users?status=&position=` | 用户状态/职位筛选 |
 | GET | `/api/v1/admin/users/{id}/activity` | 用户活跃数据 |
 | GET | `/api/v1/admin/audit-logs?targetType=&action=&userId=&from=&to=` | 审计多条件检索 |
-| GET | `/api/v1/system/route-check/read` | 验证读路由（`smart_learning_read`） |
+| GET | `/api/v1/system/route-check/read` | 验证读路由（默认同库 `smart_learning`，可配置为 `smart_learning_read`） |
 | GET | `/api/v1/system/route-check/master` | 验证写路由（`smart_learning`） |
 | POST | `/api/v1/system/kafka-check` | Kafka 生产者冒烟（发送 `system-check`） |
 
@@ -380,6 +368,7 @@ sqlcmd -S localhost -C -E -b -f 65001 -d smart_learning -i scripts/reset-univers
 - 院校与看板设计：[docs/university-stats.md](docs/university-stats.md)
 - 实时聊天：[docs/实时聊天说明.md](docs/实时聊天说明.md)
 - 三分钟答辩演讲稿：[docs/三分钟答辩演讲稿.md](docs/三分钟答辩演讲稿.md)
+- 文件分片与断点续传答辩稿：[docs/三分钟答辩演讲稿-文件分片与断点续传.md](docs/三分钟答辩演讲稿-文件分片与断点续传.md)
 - 页面性能优化与实时聊天全流程：[docs/页面性能优化与实时聊天说明.md](docs/页面性能优化与实时聊天说明.md)
 - 组员拉取与运行（含跨电脑差异）：[docs/组员拉取与运行说明.md](docs/组员拉取与运行说明.md)
 - 后续优化与功能规划：[docs/后续优化与功能规划.md](docs/后续优化与功能规划.md)

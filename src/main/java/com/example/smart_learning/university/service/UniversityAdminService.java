@@ -32,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
-import com.example.smart_learning.search.sync.SearchSyncPublisher;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,20 +45,17 @@ public class UniversityAdminService {
     private final ScoreLineRepository scoreLineRepository;
     private final AdmissionStatRepository admissionStatRepository;
     private final AuditService auditService;
-    private final SearchSyncPublisher searchSyncPublisher;
 
     public UniversityAdminService(UniversityRepository universityRepository,
                                   UniversityMajorRepository majorRepository,
                                   ScoreLineRepository scoreLineRepository,
                                   AdmissionStatRepository admissionStatRepository,
-                                  AuditService auditService,
-                                  SearchSyncPublisher searchSyncPublisher) {
+                                  AuditService auditService) {
         this.universityRepository = universityRepository;
         this.majorRepository = majorRepository;
         this.scoreLineRepository = scoreLineRepository;
         this.admissionStatRepository = admissionStatRepository;
         this.auditService = auditService;
-        this.searchSyncPublisher = searchSyncPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -116,7 +112,6 @@ public class UniversityAdminService {
         university = universityRepository.save(university);
         auditService.record("UNIVERSITY_CREATE", "UNIVERSITY", university.getId(), null,
                 Map.of("name", university.getName(), "province", university.getProvince()));
-        searchSyncPublisher.universityUpsert(university.getId());
         return UniversityDto.of(university, 0);
     }
 
@@ -131,7 +126,6 @@ public class UniversityAdminService {
         apply(university, request);
         university = universityRepository.save(university);
         auditService.record("UNIVERSITY_UPDATE", "UNIVERSITY", id, before, university.getName());
-        searchSyncPublisher.universityUpsert(id);
         return UniversityDto.of(university,
                 majorRepository.countByUniversityIdAndStatus(id, "ACTIVE"));
     }
@@ -143,7 +137,6 @@ public class UniversityAdminService {
         university.setStatus(status);
         university = universityRepository.save(university);
         auditService.record("UNIVERSITY_STATUS", "UNIVERSITY", id, before, status);
-        searchSyncPublisher.universityUpsert(id);
         return UniversityDto.of(university,
                 majorRepository.countByUniversityIdAndStatus(id, "ACTIVE"));
     }

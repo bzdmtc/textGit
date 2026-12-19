@@ -6,7 +6,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.util.List;
-
+//ES 文档实体：`CourseDocument`、`UniversityDocument`、`DemoPageDocument`
 @Getter
 @Setter
 @NoArgsConstructor

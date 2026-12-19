@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
+//后台接口：重建课程/院校索引、demo 造数（权限 `course/edit`、`university/edit`）
 @RestController
 @RequestMapping("/api/v1/admin/search")
 public class SearchAdminController {

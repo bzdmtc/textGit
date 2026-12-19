@@ -21,6 +21,7 @@ import java.util.Map;
  * 搜索联想：基于 title 的 phrase_prefix + 拼音字段。
  * 联想接口 QPS 高，任何异常都静默返回空列表，不能拖垮主搜索流程。
  */
+//搜索联想：`phrase_prefix` + 拼音
 @Service
 public class SuggestService {
 

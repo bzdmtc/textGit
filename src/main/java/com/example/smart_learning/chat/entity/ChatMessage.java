@@ -37,7 +37,7 @@ public class ChatMessage extends BaseEntity {
     @Column(name = "client_msg_id", nullable = false, length = 64)
     private String clientMsgId;
 
-    @Column(nullable = false, columnDefinition = "NVARCHAR(MAX)")
+    @Column(nullable = false, columnDefinition = "LONGTEXT")
     private String content;
 
     @Column(name = "content_type", nullable = false, length = 16)

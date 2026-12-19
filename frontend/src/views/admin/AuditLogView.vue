@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api/user'
 import { formatDateTime } from '@/utils/format'
 import type { AuditLog } from '@/types'
@@ -61,6 +62,37 @@ function pretty(value?: string | null) {
     return JSON.stringify(JSON.parse(value), null, 2)
   } catch {
     return value
+  }
+}
+
+// 与后端 AuditRecoveryService 支持的恢复动作保持一致
+const RESTORABLE_ACTIONS = new Set([
+  'COURSE_UPDATE', 'COURSE_DELETE', 'COURSE_PUBLISH',
+  'GROUP_UPDATE', 'GROUP_DISABLE', 'GROUP_ASSIGN_PRIV',
+  'POSITION_UPDATE', 'POSITION_STATUS',
+  'TEACHER_UPDATE', 'TEACHER_DISABLE',
+])
+
+function canRestore(row: AuditLog) {
+  return Boolean(row.beforeJson) && RESTORABLE_ACTIONS.has(row.action)
+}
+
+async function restore(row: AuditLog) {
+  try {
+    await ElMessageBox.confirm(
+      `将按日志 #${row.id} 的变更前快照恢复 ${row.targetType}:${row.targetId}，确认继续？`,
+      '日志恢复数据',
+      { type: 'warning', confirmButtonText: '恢复', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    const response = await userApi.restoreAuditLog(row.id)
+    ElMessage.success(response.data.data.message || '恢复成功')
+    load()
+  } catch {
+    // 错误提示由 http 拦截器统一处理
   }
 }
 
@@ -135,6 +167,19 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="时间" width="180">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="canRestore(row)"
+              v-priv="{ module: 'audit', method: 'restore' }"
+              link
+              type="warning"
+              @click="restore(row)"
+            >
+              恢复
+            </el-button>
+          </template>
         </el-table-column>
       </el-table>
 
