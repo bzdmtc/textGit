@@ -48,3 +48,5 @@ logs/
 docs/chat-history-*.md
 mydocs/
 *.log
+.mvn/settings.xml
+《软件工程》期末答辩评分标准（2024级）(定稿).xls
