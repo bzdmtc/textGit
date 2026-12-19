@@ -1,1 +1,0 @@
-{"clientDatas":[{"clientIdentity":{"clientId":1001,"destination":"example","filter":""},"cursor":{"identity":{"slaveId":-1,"sourceAddress":{"address":"host.docker.internal","port":3306}},"postion":{"gtid":"","included":false,"journalName":"binlog.000063","position":138741,"serverId":1,"timestamp":1797676940000}}}],"destination":"example"}
