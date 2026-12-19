@@ -115,7 +115,7 @@
 node scripts/university-smoke.mjs
 
 # 3. 清理冒烟数据
-sqlcmd -S localhost -C -E -b -f 65001 -i scripts/reset-university-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-university-data.sql
 ```
 
 冒烟覆盖：公开检索与详情、后台 CRUD、重复校验、停用前台隐藏、精选推荐、看板趋势与订单总数一致、用户筛选与活跃数据、审计检索、讲师/学员权限隔离。

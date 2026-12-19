@@ -17,7 +17,6 @@ import com.example.smart_learning.user.repository.SysUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +24,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -39,6 +36,8 @@ import java.util.Set;
  * 根据审计日志（sys_audit_log 的变更前快照 before_json）恢复业务数据。
  * 支持课程 / 权限分组 / 分组权限 / 职位 / 讲师的部分操作，恢复动作本身也会写入审计日志。
  */
+
+//按 before_json 恢复课程/分组/分组权限/职位/讲师数据
 @Service
 @Master
 public class AuditRecoveryService {
@@ -141,7 +140,7 @@ public class AuditRecoveryService {
         LocalDateTime createdAt = c.createdAt() == null ? LocalDateTime.now(ZoneOffset.UTC) : c.createdAt();
         String updateSql = "UPDATE course SET title=?, subtitle=?, subject=?, stage=?, cover_url=?, description=?, "
                 + "price=?, original_price=?, rating=?, student_count=?, status=?, owner_user_id=?, "
-                + "created_at=?, updated_at=SYSUTCDATETIME() WHERE id=?";
+                + "created_at=?, updated_at=UTC_TIMESTAMP(3) WHERE id=?";
         int updated = jdbcTemplate.update(updateSql, ps -> {
             ps.setString(1, c.title());
             ps.setString(2, c.subtitle());
@@ -155,19 +154,16 @@ public class AuditRecoveryService {
             ps.setInt(10, c.studentCount() == null ? 0 : c.studentCount());
             ps.setString(11, c.status());
             setLongOrNull(ps, 12, c.ownerUserId());
-            ps.setTimestamp(13, Timestamp.valueOf(createdAt));
+            ps.setObject(13, createdAt);
             ps.setLong(14, c.id());
         });
 
         if (updated == 0) {
-            // 记录已被删除：使用 SET IDENTITY_INSERT 按原主键重新插入
-            jdbcTemplate.execute((ConnectionCallback<Void>) conn -> {
-                try (Statement statement = conn.createStatement()) {
-                    statement.execute("SET IDENTITY_INSERT course ON");
-                    try (PreparedStatement ps = conn.prepareStatement(
-                            "INSERT INTO course (id, title, subtitle, subject, stage, cover_url, description, "
-                                    + "price, original_price, rating, student_count, status, owner_user_id, "
-                                    + "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,SYSUTCDATETIME())")) {
+            // 记录已被删除：按原主键重新插入（MySQL 允许显式写入 AUTO_INCREMENT 主键）
+            jdbcTemplate.update(
+                    "INSERT INTO course (id, title, subtitle, subject, stage, cover_url, description, "
+                            + "price, original_price, rating, student_count, status, owner_user_id, "
+                            + "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))", ps -> {
                         ps.setLong(1, c.id());
                         ps.setString(2, c.title());
                         ps.setString(3, c.subtitle());
@@ -181,14 +177,8 @@ public class AuditRecoveryService {
                         ps.setInt(11, c.studentCount() == null ? 0 : c.studentCount());
                         ps.setString(12, c.status());
                         setLongOrNull(ps, 13, c.ownerUserId());
-                        ps.setTimestamp(14, Timestamp.valueOf(createdAt));
-                        ps.executeUpdate();
-                    } finally {
-                        statement.execute("SET IDENTITY_INSERT course OFF");
-                    }
-                }
-                return null;
-            });
+                        ps.setObject(14, createdAt);
+                    });
         }
 
         // 恢复课程-讲师关联（原讲师已不存在时跳过）
@@ -214,7 +204,7 @@ public class AuditRecoveryService {
 
     private void restoreGroup(GroupDto g) {
         String updateSql = "UPDATE sys_group SET code=?, role=?, name=?, description=?, data_scope=?, limited=?, "
-                + "scope_type=?, scope_id=?, status=?, sort=?, updated_at=SYSUTCDATETIME() WHERE id=?";
+                + "scope_type=?, scope_id=?, status=?, sort=?, updated_at=UTC_TIMESTAMP(3) WHERE id=?";
         int updated = jdbcTemplate.update(updateSql, ps -> {
             ps.setString(1, g.code());
             ps.setString(2, g.code());
@@ -257,7 +247,7 @@ public class AuditRecoveryService {
 
     private void restorePosition(PositionDto p) {
         String updateSql = "UPDATE sys_position SET name=?, group_id=?, status=?, sort=?, "
-                + "updated_at=SYSUTCDATETIME() WHERE id=?";
+                + "updated_at=UTC_TIMESTAMP(3) WHERE id=?";
         int updated = jdbcTemplate.update(updateSql, ps -> {
             ps.setString(1, p.name());
             ps.setLong(2, p.groupId());
@@ -272,7 +262,7 @@ public class AuditRecoveryService {
 
     private void restoreTeacher(TeacherDto t) {
         String updateSql = "UPDATE teacher SET name=?, title=?, avatar=?, subject=?, introduction=?, "
-                + "sort=?, status=?, owner_user_id=?, updated_at=SYSUTCDATETIME() WHERE id=?";
+                + "sort=?, status=?, owner_user_id=?, updated_at=UTC_TIMESTAMP(3) WHERE id=?";
         int updated = jdbcTemplate.update(updateSql, ps -> {
             ps.setString(1, t.name());
             ps.setString(2, t.title());

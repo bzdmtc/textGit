@@ -362,7 +362,7 @@ frontend/src/
 | `frontend/scripts/trade-ui-smoke.cjs` | 浏览器 UI 全链路（Playwright/Edge），截图输出到 `frontend/screenshots/` |
 | `scripts/sync-read-db.sql` | 主库备份还原到只读从库（重置数据后需重新执行） |
 
-> 时间约定：`DATETIME2` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 二次时区换算导致 SQL 时间比较（订单超时、券有效期）错位。前端通过 `utils/format.ts` 转为本地时间展示。
+> 时间约定：`DATETIME(3)` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 二次时区换算导致 SQL 时间比较（订单超时、券有效期）错位。前端通过 `utils/format.ts` 转为本地时间展示。
 
 ## 四之二、模块 4：秒杀代码地图
 

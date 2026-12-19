@@ -47,7 +47,7 @@
   ▼
 POST /api/v1/track/events
   │  BehaviorTrackingService
-  ├──► behavior_event（MySQL/SQL Server 原始明细）
+  ├──► behavior_event（MySQL 原始明细）
   └──► Redis 实时特征
          analytics:rt:{userId}:{yyyyMMdd}
          analytics:interest:{userId}

@@ -1,5 +1,5 @@
 // 定时任务验收：待支付订单超时关单 + 优惠券释放/过期
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 
 const BASE = 'http://localhost:8080/api/v1'
 
@@ -20,8 +20,20 @@ async function api(method, path, body, token, expectOk = true) {
   return data
 }
 
+// 通过 mysql 客户端执行 SQL；连接信息可用 MYSQL_HOST/MYSQL_PORT/MYSQL_USER/MYSQL_PASSWORD/MYSQL_DATABASE 覆盖
 function sql(query) {
-  return execSync(`sqlcmd -S localhost -C -E -d smart_learning -Q "${query}" -W`, { encoding: 'utf8' })
+  const env = { ...process.env }
+  if (process.env.MYSQL_PASSWORD) {
+    env.MYSQL_PWD = process.env.MYSQL_PASSWORD
+  }
+  return execFileSync('mysql', [
+    '-h' + (process.env.MYSQL_HOST || '127.0.0.1'),
+    '-P' + (process.env.MYSQL_PORT || '3306'),
+    '-u' + (process.env.MYSQL_USER || 'root'),
+    '--default-character-set=utf8mb4',
+    (process.env.MYSQL_DATABASE || 'smart_learning'),
+    '-e', query,
+  ], { encoding: 'utf8', env })
 }
 
 async function login(account, password) {
@@ -63,8 +75,8 @@ const orderNo = order.data.orderNo
 console.log('created order', orderNo, 'status', order.data.status)
 
 // 把订单与优惠券都置为已过期，等待定时任务（每 60 秒）
-sql(`UPDATE orders SET expire_at = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE order_no = '${orderNo}'; ` +
-    `UPDATE coupon SET end_at = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE id = ${couponId};`)
+sql(`UPDATE orders SET expire_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE) WHERE order_no = '${orderNo}'; ` +
+    `UPDATE coupon SET end_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE) WHERE id = ${couponId};`)
 console.log('expired order and coupon in DB, waiting for scheduler...')
 
 let canceled = null

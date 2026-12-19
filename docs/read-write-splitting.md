@@ -4,12 +4,13 @@
 
 | 角色 | 数据库 | 账号 | 用途 |
 |---|---|---|---|
-| 主库 | `smart_learning` | `smart_learning_app`（db_owner） | 写操作、强一致读、Flyway |
-| 从库 | `smart_learning_read` | `smart_learning_read`（db_datareader） | 普通列表/详情/统计 |
+| 主库 | `smart_learning` | `smart_learning_app`（ALL PRIVILEGES） | 写操作、强一致读、Flyway |
+| 只读库（可选） | `smart_learning_read` | `smart_learning_read`（SELECT） | 普通列表/详情/统计 |
 
-- 生产：SQL Server Always On 只读副本或事务复制。
-- 开发：同一 SQL Server 实例的两个库；用 `scripts/sync-read-db.sql` 做主库→从库备份还原；也可配置事务复制。
-- Flyway 只绑定 `masterDataSource`，从库不执行迁移。
+- 生产：MySQL 主从复制（replication）只读副本。
+- 开发：本机演示默认读库 URL 与主库同库（`smart_learning`），读写路由照常生效但落到同一库；
+  如需独立只读库 `smart_learning_read`，用 `scripts/sync-read-db.sql` 里的 mysqldump 命令同步并修改读库 URL。
+- Flyway 只绑定 `masterDataSource`，只读库不执行迁移。
 
 ## 2. 代码实现
 
@@ -53,7 +54,7 @@
 - 定时任务由 `@Scheduled` 薄壳触发独立 `@Master @Transactional` Bean，避免调度线程直接调用自身事务方法绕过代理而落到从库。
 - 从库故障：`RoutingDataSource` 捕获 READ 连接异常后自动回退主库并打 WARN 日志，业务不中断。
 - 本版本不做主库故障自动切换。
-- 时间字段统一以 UTC 的 `LocalDateTime` 直接写入 `DATETIME2`，不使用 `hibernate.jdbc.time_zone`，保证 Java 时间与 SQL `SYSUTCDATETIME()` 在同一基准上比较。
+- 时间字段统一以 UTC 的 `LocalDateTime` 直接写入 `DATETIME(3)`，不使用 `hibernate.jdbc.time_zone`，保证 Java 时间与 SQL `UTC_TIMESTAMP(3)` 在同一基准上比较。
 
 ## 5. 验证
 
@@ -64,24 +65,29 @@ TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
   -d '{"account":"admin","password":"Admin@123"}' | jq -r .data.accessToken)
 
 curl -s http://localhost:8080/api/v1/system/route-check/read -H "Authorization: Bearer $TOKEN"
-# {"route":"READ","database":"smart_learning_read"}
+# 默认同库：{"route":"READ","database":"smart_learning"}
+# 配置独立只读库时：{"route":"READ","database":"smart_learning_read"}
 
 curl -s http://localhost:8080/api/v1/system/route-check/master -H "Authorization: Bearer $TOKEN"
 # {"route":"MASTER","database":"smart_learning"}
 ```
 
-## 6. 开发环境同步从库
+## 6. 开发环境同步只读库（可选）
+
+本机默认读库同主库，无需同步。若配置了独立只读库 `smart_learning_read`：
+
+```sql
+CREATE DATABASE IF NOT EXISTS smart_learning_read
+    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+GRANT SELECT ON smart_learning_read.* TO 'smart_learning_read'@'%';
+FLUSH PRIVILEGES;
+```
 
 ```bash
 # 停掉应用后执行，避免连接占用
-sqlcmd -S localhost -E -C -Q "BACKUP DATABASE smart_learning TO DISK=N'C:\temp\smart_learning.bak' WITH INIT"
-sqlcmd -S localhost -E -C -Q "RESTORE DATABASE smart_learning_read FROM DISK=N'C:\temp\smart_learning.bak' WITH REPLACE, MOVE N'smart_learning' TO N'C:\...\smart_learning_read.mdf', MOVE N'smart_learning_log' TO N'C:\...\smart_learning_read_log.ldf'"
+mysqldump -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 \
+  --single-transaction --set-gtid-purged=OFF smart_learning \
+  | mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning_read
 ```
 
-还原后从库需要重新授权：
-
-```sql
-USE smart_learning_read;
-CREATE USER smart_learning_read FOR LOGIN smart_learning_read;
-ALTER ROLE db_datareader ADD MEMBER smart_learning_read;
-```
+注意不要带 `--databases` 参数，否则 dump 内的 `USE smart_learning` 会让数据仍然写回主库。

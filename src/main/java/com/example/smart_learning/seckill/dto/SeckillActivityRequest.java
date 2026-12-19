@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** 时间字段使用 UTC 墙上时间（与库内 DATETIME2 一致） */
+/** 时间字段使用 UTC 墙上时间（与库内 DATETIME(3) 一致） */
 public record SeckillActivityRequest(
         @NotNull(message = "请选择课程")
         Long courseId,

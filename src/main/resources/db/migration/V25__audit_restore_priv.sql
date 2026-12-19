@@ -1,6 +1,6 @@
 -- 日志恢复数据权限点，并授予 ADMIN 分组
 INSERT INTO sys_priv (module, method, name, type, menu_path, icon, sort, status)
-SELECT 'audit', 'restore', N'日志恢复数据', 'ACTION', NULL, NULL, 141, 'ACTIVE'
+SELECT 'audit', 'restore', '日志恢复数据', 'ACTION', NULL, NULL, 141, 'ACTIVE'
 WHERE NOT EXISTS (SELECT 1 FROM sys_priv WHERE module = 'audit' AND method = 'restore');
 
 INSERT INTO sys_group_priv (group_id, priv_id)

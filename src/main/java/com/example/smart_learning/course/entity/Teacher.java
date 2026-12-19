@@ -34,7 +34,7 @@ public class Teacher extends BaseEntity {
     @Column(length = 32)
     private String subject;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String introduction;
 
     @Column(nullable = false)

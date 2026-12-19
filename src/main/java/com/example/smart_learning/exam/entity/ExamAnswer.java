@@ -40,6 +40,6 @@ public class ExamAnswer extends BaseEntity {
     private BigDecimal score;
 
     /** 题目快照 JSON，避免题目后续修改影响历史作答与成绩 */
-    @Column(name = "question_snapshot", nullable = false, columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "question_snapshot", nullable = false, columnDefinition = "LONGTEXT")
     private String questionSnapshot;
 }

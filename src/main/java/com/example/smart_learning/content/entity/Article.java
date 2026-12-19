@@ -36,7 +36,7 @@ public class Article extends BaseEntity {
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
 
-    @Column(name = "content_html", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "content_html", columnDefinition = "LONGTEXT")
     private String contentHtml;
 
     @Column(length = 64)

@@ -142,7 +142,7 @@
 - 已发布试卷下架后不再出现在题库首页，也不能开始新考试；已有成绩与快照不受影响。
 - 试卷组卷只能选择 ACTIVE 题目；修改试卷题目列表采用整组覆盖并重算总分。
 - 题库/考试读写均走主库（服务类标注 `@Master`），保证后台新建题目、开考、判分、错题状态立即可见，不依赖主从复制延迟。
-- 时间字段统一 UTC `LocalDateTime` 写入 `DATETIME2`；前端通过 `parseUtc` 转本地展示与倒计时。
+- 时间字段统一 UTC `LocalDateTime` 写入 `DATETIME(3)`；前端通过 `parseUtc` 转本地展示与倒计时。
 - 删除策略：题目/试卷用状态停用，不物理删除；`paper_question` 在修改试卷时整组覆盖；重置脚本会清理冒烟数据。
 
 ## 八、验证
@@ -155,7 +155,7 @@ node scripts/practice-smoke.mjs
 node frontend/scripts/practice-ui-smoke.cjs
 
 # 清理练习/考试数据与冒烟创建的题目、试卷
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-practice-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-practice-data.sql
 ```
 
 冒烟覆盖：

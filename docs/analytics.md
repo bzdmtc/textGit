@@ -215,7 +215,7 @@ ORDER BY active_score DESC;
 - `(user_id, occurred_at)`：按用户聚合画像。
 - `(event_type, occurred_at)`：按事件类型统计。
 - `occurred_at` 单独索引：定时清理过期明细。
-- `metadata` 用 `NVARCHAR(MAX)`，方便后续扩展而不改表。
+- `metadata` 用 `LONGTEXT`，方便后续扩展而不改表。
 
 `user_profile`：
 

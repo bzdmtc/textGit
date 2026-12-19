@@ -33,19 +33,19 @@
 ```sql
 CREATE TABLE behavior_event (
     id              BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT pk_behavior_event PRIMARY KEY,
-    event_id        NVARCHAR(64)   NOT NULL,   -- 前端生成，重试幂等
+    event_id        VARCHAR(64)   NOT NULL,   -- 前端生成，重试幂等
     user_id         BIGINT         NULL,       -- 登录用户；匿名时为空
-    anonymous_id    NVARCHAR(64)   NULL,       -- 匿名设备/会话 ID
-    event_type      NVARCHAR(16)   NOT NULL,   -- CLICK/LIKE/FAVORITE/SHARE/VIEW/DWELL
-    target_type     NVARCHAR(32)   NULL,       -- COURSE/ARTICLE/UNIVERSITY...
+    anonymous_id    VARCHAR(64)   NULL,       -- 匿名设备/会话 ID
+    event_type      VARCHAR(16)   NOT NULL,   -- CLICK/LIKE/FAVORITE/SHARE/VIEW/DWELL
+    target_type     VARCHAR(32)   NULL,       -- COURSE/ARTICLE/UNIVERSITY...
     target_id       BIGINT         NULL,       -- 目标主键
-    page_path       NVARCHAR(300)  NULL,       -- 来源页面
-    subject         NVARCHAR(32)   NULL,       -- 课程科目，用于偏好聚合
+    page_path       VARCHAR(300)  NULL,       -- 来源页面
+    subject         VARCHAR(32)   NULL,       -- 课程科目，用于偏好聚合
     duration_ms     INT            NULL,       -- DWELL 停留毫秒
-    metadata        NVARCHAR(MAX)  NULL,       -- 扩展 JSON
-    occurred_at     DATETIME2(3)   NOT NULL,   -- 服务端接收时间（UTC）
-    created_at      DATETIME2(3)   NOT NULL DEFAULT SYSUTCDATETIME(),
-    updated_at      DATETIME2(3)   NOT NULL DEFAULT SYSUTCDATETIME(),
+    metadata        LONGTEXT  NULL,       -- 扩展 JSON
+    occurred_at     DATETIME(3)   NOT NULL,   -- 服务端接收时间（UTC）
+    created_at      DATETIME(3)   NOT NULL DEFAULT UTC_TIMESTAMP(3),
+    updated_at      DATETIME(3)   NOT NULL DEFAULT UTC_TIMESTAMP(3),
     CONSTRAINT fk_behavior_event_user FOREIGN KEY (user_id) REFERENCES sys_user(id)
 );
 
@@ -76,14 +76,14 @@ CREATE TABLE user_profile (
     view_count          BIGINT        NOT NULL DEFAULT 0,
     dwell_seconds       BIGINT        NOT NULL DEFAULT 0,
     active_days         INT           NOT NULL DEFAULT 0,
-    preferred_subjects  NVARCHAR(500) NULL,   -- JSON 数组：偏好科目
-    interest_tags       NVARCHAR(1000) NULL,  -- JSON 数组：画像标签
-    target_affinity     NVARCHAR(MAX) NULL,   -- JSON 数组：内容偏好
+    preferred_subjects  VARCHAR(500) NULL,   -- JSON 数组：偏好科目
+    interest_tags       VARCHAR(1000) NULL,  -- JSON 数组：画像标签
+    target_affinity     LONGTEXT NULL,   -- JSON 数组：内容偏好
     active_score        DECIMAL(8,2)  NOT NULL DEFAULT 0,
-    last_active_at      DATETIME2(3)  NULL,
-    computed_at         DATETIME2(3)  NULL,
-    created_at          DATETIME2(3)  NOT NULL DEFAULT SYSUTCDATETIME(),
-    updated_at          DATETIME2(3)  NOT NULL DEFAULT SYSUTCDATETIME(),
+    last_active_at      DATETIME(3)  NULL,
+    computed_at         DATETIME(3)  NULL,
+    created_at          DATETIME(3)  NOT NULL DEFAULT UTC_TIMESTAMP(3),
+    updated_at          DATETIME(3)  NOT NULL DEFAULT UTC_TIMESTAMP(3),
     CONSTRAINT uq_user_profile_user UNIQUE (user_id),
     CONSTRAINT fk_user_profile_user FOREIGN KEY (user_id) REFERENCES sys_user(id)
 );
@@ -145,7 +145,7 @@ public class BehaviorEvent extends BaseEntity {
     @Column(name = "duration_ms")
     private Integer durationMs;      // 停留时长
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String metadata;         // 扩展 JSON
 
     @Column(name = "occurred_at", nullable = false)
@@ -202,7 +202,7 @@ public class UserProfile extends BaseEntity {
     @Column(name = "interest_tags", length = 1000)
     private String interestTags;      // 画像标签 JSON
 
-    @Column(name = "target_affinity", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "target_affinity", columnDefinition = "LONGTEXT")
     private String targetAffinity;    // 内容偏好 JSON
 
     @Column(name = "active_score", nullable = false, precision = 8, scale = 2)

@@ -39,7 +39,7 @@ public class Course extends BaseEntity {
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String description;
 
     @Column(nullable = false, precision = 10, scale = 2)

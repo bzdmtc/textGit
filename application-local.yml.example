@@ -19,8 +19,10 @@ app:
     redis-pubsub-enabled: false
   datasource:
     master:
+      # MySQL 主库 smart_learning 应用账号密码（默认用户名 smart_learning_app）
       password: your-master-db-password
     read:
+      # 本机演示默认读库与主库同库、同账号，这里填与 master 相同的密码即可
       password: your-read-db-password
   # Base64 编码的 HMAC 密钥，解码后至少 32 字节。
   # 生成示例：openssl rand -base64 32

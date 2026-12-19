@@ -62,7 +62,7 @@ public class UserProfile extends BaseEntity {
     @Column(name = "interest_tags", length = 1000)
     private String interestTags;      // 画像标签 JSON
 
-    @Column(name = "target_affinity", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "target_affinity", columnDefinition = "LONGTEXT")
     private String targetAffinity;    // 内容偏好 JSON
 
     @Column(name = "active_score", nullable = false, precision = 8, scale = 2)

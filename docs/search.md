@@ -174,7 +174,7 @@ docker compose up -d
 # 2) bge-m3 embedding 服务（Windows，端口 11434）
 scripts\start-embedding.bat
 
-# 3) 后端（需 SQL Server、Redis、Kafka 已启动）
+# 3) 后端（需 MySQL、Redis、Kafka 已启动）
 java -jar target/smart_learning-0.0.1-SNAPSHOT.jar
 
 # 4) 前端

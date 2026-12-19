@@ -62,7 +62,7 @@
 
 ```bash
 # 建议先重置交易/学习数据
-sqlcmd -S localhost -C -E -b -I -f 65001 -d smart_learning -i scripts/reset-trade-data.sql
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 smart_learning < scripts/reset-trade-data.sql
 node scripts/learn-smoke.mjs
 ```
 

@@ -13,6 +13,8 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
+//审计表实体（表 sys_audit_log）
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,10 +38,10 @@ public class SysAuditLog {
     @Column(name = "target_id", length = 64)
     private String targetId;
 
-    @Column(name = "before_json", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "before_json", columnDefinition = "LONGTEXT")
     private String beforeJson;
 
-    @Column(name = "after_json", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "after_json", columnDefinition = "LONGTEXT")
     private String afterJson;
 
     @Column(length = 64)

@@ -51,7 +51,7 @@ public class SystemController {
     }
 
     private String databaseName() {
-        return jdbcTemplate.queryForObject("SELECT DB_NAME()", String.class);
+        return jdbcTemplate.queryForObject("SELECT DATABASE()", String.class);
     }
 
     private Long userCount() {

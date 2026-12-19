@@ -28,7 +28,7 @@ public class DataSourceProperties {
         private String url;
         private String username;
         private String password;
-        private String driverClassName = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
+        private String driverClassName = "com.mysql.cj.jdbc.Driver";
         private int maximumPoolSize = 10;
         private int minimumIdle = 2;
         private long connectionTimeout = 30000;
