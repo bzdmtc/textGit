@@ -101,7 +101,7 @@ smart_learning/
 │   │   ├── document/                      # Course/University/DemoPage 索引文档
 │   │   ├── dto/                           # Search/Suggest/DeepPage/Rebuild DTO
 │   │   ├── service/                       # 检索、联想、索引维护、深分页、语义 embedding
-│   │   ├── sync/                          # Kafka search-sync 双写
+│   │   ├── sync/                          # Canal binlog → Kafka search-sync 消费
 │   │   └── controller/                    # 公开搜索/联想、后台重建/造数
 │   └── system/controller/SystemController.java # 主/从路由自检、Kafka 生产者冒烟
 ├── src/main/resources/
@@ -676,7 +676,7 @@ frontend/src/
 | `search/service/DeepPageService` | `search_after` 游标深分页实验 |
 | `search/service/EmbeddingService` | bge-m3 embedding 调用，失败 30 秒熔断并降级 BM25 |
 | `search/service/DemoSeedService` | 深分页演示数据造数 |
-| `search/sync/*` | 业务事务提交后经 Kafka `search-sync` 双写 ES |
+| `search/sync/*` | SearchSyncConsumer 消费 Canal 投递到 Kafka `search-sync` 的 binlog 变更，重建/删除 ES 文档 |
 | `search/controller/PublicSearchController` | `/api/v1/public/search*` |
 | `search/controller/SearchAdminController` | 后台重建/造数 |
 | `src/main/resources/search/*.json` | 课程/院校/演示索引 mapping |
@@ -702,7 +702,7 @@ frontend/src/
 | `/api/v1/admin/search/demo/seed` | 搜索 | 生成深分页演示数据 |
 | `/search` | 搜索 | 前台搜索结果页 |
 
-基础设施：Elasticsearch 9.5.7 + IK + 拼音插件（`docker-compose.yml` 的 `elasticsearch` 服务，9200）；索引/别名 `sl_course`、`sl_university`；双写经 Kafka `search-sync`；语义检索依赖本机 embedding 服务（11434）。
+基础设施：Elasticsearch 9.5.7 + IK + 拼音插件（`docker-compose.yml` 的 `elasticsearch` 服务，9200）；索引/别名 `sl_course`、`sl_university`；增量同步经 Canal 订阅 binlog → Kafka `search-sync`；语义检索依赖本机 embedding 服务（11434）。
 
 降级：ES 未启动时 `SearchIndexInitializer` 只告警，公开搜索接口返回 `degraded=true` 和空结果，不影响其他业务。详见 [search.md](search.md)。
 

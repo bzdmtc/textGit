@@ -52,6 +52,7 @@ app:
     university-alias: sl_university
     demo-index: sl_demo_page_v1
     sync:
+      # Canal Server 投递 MySQL binlog 变更的 Kafka topic（需与 docker/canal 配置一致）
       topic: search-sync
     embedding:
       enabled: ${SEARCH_EMBEDDING_ENABLED:true}

@@ -62,7 +62,7 @@
 
 - 后端：Spring Boot 4.2.0、Java 17、Spring Security 7、Spring Data JPA、Flyway、MySQL 8（mysql-connector-j）
 - 前端：Vue 3、Vite、TypeScript、Element Plus、Pinia、Vue Router、Axios
-- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列）、Elasticsearch 9.5.7（课程/院校搜索、IK 中文分词、拼音检索、语义搜索）
+- 中间件：Redis（验证码/限流/秒杀库存）、Kafka（秒杀异步建单与死信队列、搜索同步）、Elasticsearch 9.5.7（课程/院校搜索、IK 中文分词、拼音检索、语义搜索）、Canal 1.1.8（订阅 MySQL binlog 增量同步 ES）
 
 > 时间约定：数据库 `DATETIME(3)` 统一存 UTC，Java 使用 `LocalDateTime.now(ZoneOffset.UTC)`；不使用 `hibernate.jdbc.time_zone`，避免 `LocalDateTime` 被二次时区换算导致 SQL 时间比较错位。前端展示时统一转为本地时间。
 
@@ -70,10 +70,11 @@
 
 - JDK 17
 - Node.js 22+
-- MySQL 8.0+（本机实例 `localhost:3306`，字符集 `utf8mb4`）
+- MySQL 8.0+（本机实例 `localhost:3306`，字符集 `utf8mb4`；ES 同步需要开启 binlog：`log_bin=ON`、`binlog_format=ROW`、`binlog_row_image=FULL`，MySQL 8 默认满足）
 - Redis 7+（`docker compose up -d redis`，映射本机 `6380`；开发默认密码 `pass4Redis`，生产环境请用环境变量覆盖）
-- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单必需）
+- Kafka 4.x（`docker compose up -d kafka`，秒杀异步建单与搜索同步必需）
 - Elasticsearch 9.5.7（`docker compose up -d elasticsearch`，自定义镜像已内置 IK 中文分词与拼音插件，映射本机 `9200`）
+- Canal 1.1.8（`docker compose up -d canal`，订阅 MySQL binlog 投递 Kafka 以增量同步 ES；配置在 `docker/canal/conf/`）
 
 ## 本地私有配置
 
@@ -112,13 +113,15 @@ mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 < scripts/ini
 ```
 
 首次启动时 Flyway 只对主库执行迁移（当前 V1–V25，全部为 MySQL 方言），自动建表并灌入演示种子数据。
+`scripts/init-databases.sql` 同时会创建 Canal 订阅账号 `canal`（需要 `REPLICATION SLAVE, REPLICATION CLIENT, SELECT` 权限），
+密码需与 `docker/canal/conf/example/instance.properties` 一致；已有库可单独补执行其中 canal 账号那几行。
 本机演示默认读库也指向 `smart_learning`（`application.yml` 中 `app.datasource.read.url`），无需额外同步；
 如需独立只读库 `smart_learning_read`，按 `scripts/sync-read-db.sql` 中的 mysqldump 命令同步并修改读库配置。
 生产环境请使用 MySQL 主从复制，详见 `docs/read-write-splitting.md`。
 
 ## 启动
 
-秒杀需要 Redis 与 Kafka，搜索需要 Elasticsearch；首次使用先启动全部中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
+秒杀需要 Redis 与 Kafka，搜索需要 Elasticsearch 与 Canal；首次使用先启动全部中间件（容器不随开机自启，每次打开 Docker Desktop 后手动执行）：
 
 ```bash
 docker compose up -d
@@ -126,6 +129,7 @@ docker compose up -d
 
 Redis 映射到本机 `6380`（与 6379 上的其他 Redis 实例隔离），密码为 `pass4Redis`。
 Elasticsearch 首次启动约 30–60 秒，`docker compose ps` 显示 `healthy` 后再启动后端；索引为空时后端会自动从主库全量重建。
+Canal 通过 binlog 把 `course` / `university` / `university_major` 的变更投递到 Kafka `search-sync`，同步说明与 binlog 要求见 `docs/search.md` 第 6 节。
 
 后端：
 

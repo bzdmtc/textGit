@@ -12,7 +12,6 @@ import com.example.smart_learning.permission.entity.SysAuditLog;
 import com.example.smart_learning.permission.entity.SysGroupPriv;
 import com.example.smart_learning.permission.repository.SysAuditLogRepository;
 import com.example.smart_learning.permission.repository.SysGroupPrivRepository;
-import com.example.smart_learning.search.sync.SearchSyncPublisher;
 import com.example.smart_learning.user.repository.SysUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +47,6 @@ public class AuditRecoveryService {
     private final AuditService auditService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
-    private final SearchSyncPublisher searchSyncPublisher;
     private final PermissionService permissionService;
     private final SysGroupPrivRepository groupPrivRepository;
     private final SysUserRepository userRepository;
@@ -57,7 +55,6 @@ public class AuditRecoveryService {
                                 AuditService auditService,
                                 JdbcTemplate jdbcTemplate,
                                 ObjectMapper objectMapper,
-                                SearchSyncPublisher searchSyncPublisher,
                                 PermissionService permissionService,
                                 SysGroupPrivRepository groupPrivRepository,
                                 SysUserRepository userRepository) {
@@ -65,7 +62,6 @@ public class AuditRecoveryService {
         this.auditService = auditService;
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
-        this.searchSyncPublisher = searchSyncPublisher;
         this.permissionService = permissionService;
         this.groupPrivRepository = groupPrivRepository;
         this.userRepository = userRepository;
@@ -199,7 +195,6 @@ public class AuditRecoveryService {
                 sort++;
             }
         }
-        searchSyncPublisher.courseUpsert(c.id());
     }
 
     private void restoreGroup(GroupDto g) {

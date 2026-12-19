@@ -15,4 +15,8 @@ GRANT ALL PRIVILEGES ON smart_learning.* TO 'smart_learning_app'@'%';
 CREATE USER IF NOT EXISTS 'smart_learning_read'@'%' IDENTIFIED BY 'YOUR_READ_PASSWORD';
 GRANT SELECT ON smart_learning.* TO 'smart_learning_read'@'%';
 
+-- Canal 订阅账号：订阅 MySQL binlog 同步 ES（密码需与 docker/canal/conf/example/instance.properties 一致）
+CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED BY 'pass4Canal';
+GRANT SELECT, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';
+
 FLUSH PRIVILEGES;

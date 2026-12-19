@@ -3,7 +3,7 @@ package com.example.smart_learning.search.config;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-//``app.search.*` 配置绑定：索引名、别名、demo 索引、Kafka topic、embedding 参数
+//`app.search.*` 配置绑定：索引名、别名、demo 索引、Canal 变更 Kafka topic、embedding 参数
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "app.search")

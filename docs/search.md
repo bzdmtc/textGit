@@ -9,7 +9,7 @@
 | 关键词高亮 | 已完成 | `highlight` 返回 `<em class="hl">`，后端 Jsoup 白名单清洗 |
 | 错别字搜索 | 已完成 | 拼音字段同音匹配 + “您是不是想找”纠正提示 |
 | 深分页（1000 万 / 410 万后 10 条） | 已完成 | `search_after` 游标翻页 |
-| 业务库 → ES 双写 | 已完成 | 事务提交后 Kafka `search-sync`，消费者幂等 upsert |
+| 业务库 → ES 同步 | 已完成 | Canal 订阅 MySQL binlog（ROW）→ Kafka `search-sync` → 消费者按主键幂等 upsert |
 | 语义搜索 | 已完成 | 本机 bge-m3 ONNX（CPU）+ ES kNN，失败降级 BM25 |
 
 ## 2. 代码结构
@@ -20,7 +20,7 @@ com.example.smart_learning.search
 ├── document/     CourseDocument、UniversityDocument、DemoPageDocument
 ├── dto/          SearchResultDto、SearchItemDto、SuggestItemDto、DeepPageResult …
 ├── service/      SearchService、SuggestService、SearchIndexService、DemoSeedService、DeepPageService
-├── sync/         SearchSyncEvent、Publisher、KafkaBridge、Consumer
+├── sync/         SearchSyncConsumer（消费 Canal binlog 消息，按主键重建/删除 ES 文档）
 └── controller/   PublicSearchController、SearchAdminController
 ```
 
@@ -99,21 +99,49 @@ POST /api/v1/admin/search/demo/seed?count=10000000&threads=4&batch=5000
 }
 ```
 
-## 6. 双写链路
+## 6. 同步链路（Canal → Kafka → 消费者）
 
 ```
-后台保存/上下架/删除课程或院校
-  └─ 业务事务提交（@Transactional）
-       └─ @TransactionalEventListener(AFTER_COMMIT)
-            └─ 专用线程池发送 Kafka topic search-sync（key=course:12）
-                 └─ SearchSyncConsumer 幂等 upsert/delete ES（_id=course:12）
+任意方式改库（后台保存/上下架/删除课程或院校、审计恢复、直接 SQL）
+  └─ MySQL binlog（ROW 格式）
+       └─ Canal Server 订阅（filter: course / university / university_major）
+            └─ 投递 Kafka topic search-sync（flat message JSON）
+                 └─ SearchSyncConsumer 解析表名 + 主键
+                      └─ SearchIndexService 幂等 upsert/delete ES（_id=course:12）
 ```
 
-- 发送失败不影响主业务，日志告警，由全量重建兜底；
+- 业务代码不再手动发布同步事件（原 `SearchSyncPublisher` / `SearchSyncKafkaBridge` / `SearchSyncEvent` 已删除），
+  写库即同步，不会漏调；
+- 表 → 索引映射：
+  - `course`：INSERT/UPDATE → `indexCourse(id)`；DELETE → `deleteCourse(id)`
+  - `university`：INSERT/UPDATE → `indexUniversity(id)`；DELETE → `deleteUniversity(id)`
+  - `university_major`：增删改 → 取 `university_id` 重建院校文档（`majorCount` 会变化）
+- 同一消息内同一主键去重后只重建一次；毒消息只记日志不抛出，由全量重建兜底；
 - 项目全局 `spring.kafka.listener.auto-startup=false`，搜索消费者使用
   `@KafkaListener(autoStartup = "true")` 单独开启；
-- 删除课程/院校发 `DELETE`；上下架发 `UPSERT`，查询侧靠状态过滤；
-- 全量初始化：应用启动时若索引为空，自动从主库导入。
+- 全量初始化：应用启动时若索引为空，自动从主库导入；Canal 只负责增量，不重放历史。
+
+### 前置条件与部署
+
+1. **MySQL 开启 binlog**（MySQL 8 默认已开启，需确认）：
+   ```sql
+   SHOW VARIABLES LIKE 'log_bin';          -- 需为 ON
+   SHOW VARIABLES LIKE 'binlog_format';    -- 需为 ROW
+   SHOW VARIABLES LIKE 'binlog_row_image'; -- 需为 FULL
+   SHOW VARIABLES LIKE 'server_id';        -- 需非 0
+   ```
+   未开启时在 `my.ini` 的 `[mysqld]` 下加 `server-id=1`、`log-bin=mysql-bin`、`binlog_format=ROW`、
+   `binlog_row_image=FULL` 并重启 MySQL。
+2. **订阅账号**（`scripts/init-databases.sql` 已包含）：
+   ```sql
+   CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED BY 'pass4Canal';
+   GRANT SELECT, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';
+   ```
+3. **启动 Canal**：`docker compose up -d canal`（会同时确保 Kafka 已启动）。
+   - 配置：`docker/canal/conf/canal.properties`、`docker/canal/conf/example/instance.properties`
+   - Canal 容器通过 `host.docker.internal:3306` 访问宿主机 MySQL；通过 `kafka:29092` 投递到同 compose 网络的 Kafka
+   - 订阅位点持久化在 `docker/canal/conf/example/h2.mv.db`（已忽略提交）
+   - 后端仍连宿主机 `localhost:9092`；排查 Canal 可看日志：`docker logs smart-learning-canal`
 
 ## 7. 深分页实验
 
@@ -151,7 +179,7 @@ curl "http://localhost:8080/api/v1/public/search/demo/deep-page?afterId=4100000&
 
 工作方式：
 
-1. 全量重建/增量双写时，课程用 `title + subtitle + description`、院校用
+1. 全量重建/增量同步时，课程用 `title + subtitle + description`、院校用
    `name + province + city + level + type + introduction` 生成向量写入 `embedding`；
 2. 搜索请求带 `semantic=true` 时，先调用 embedding 服务生成查询向量，用 ES kNN 检索；
 3. embedding 服务不可用时自动降级 BM25（30 秒熔断，避免每次搜索等超时）；
@@ -168,13 +196,13 @@ curl "http://localhost:8080/api/v1/public/search?q=适合零基础数学的课&t
 ## 9. 本地启动顺序
 
 ```bash
-# 1) 中间件（Elasticsearch、Redis、Kafka，Docker）
+# 1) 中间件（Elasticsearch、Redis、Kafka、Canal，Docker）
 docker compose up -d
 
 # 2) bge-m3 embedding 服务（Windows，端口 11434）
 scripts\start-embedding.bat
 
-# 3) 后端（需 MySQL、Redis、Kafka 已启动）
+# 3) 后端（需 MySQL 已开启 binlog、Redis、Kafka 已启动）
 java -jar target/smart_learning-0.0.1-SNAPSHOT.jar
 
 # 4) 前端
