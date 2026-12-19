@@ -19,6 +19,8 @@ import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
 
+
+//操作日志切面：@Around("@annotation(operationLog)")，执行前后求值 SpEL 并落库
 /**
  * 操作日志切面：拦截 @OperationLog 注解方法，统一完成
  * 变更前后快照采集（SpEL）→ 调用 AuditService 落库（sys_audit_log）并写入 audit.log。

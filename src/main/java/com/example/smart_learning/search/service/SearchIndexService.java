@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
  * 搜索索引维护：索引/别名初始化、全量重建、单条增量写入。
  * 全量重建读主库，避免从库延迟导致索引缺数据。
  */
+//索引 / 别名初始化、启动自动导入、全量重建、单条幂等 upsert/delete、DB→Document 转换
 @Service
 @Master
 public class SearchIndexService {

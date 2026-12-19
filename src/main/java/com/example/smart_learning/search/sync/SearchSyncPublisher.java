@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 /**
  * 业务侧只负责发布事件；真正发送在事务提交后由 {@link SearchSyncKafkaBridge} 完成。
  */
+//业务侧发布 Spring 事件
 @Component
 public class SearchSyncPublisher {
 

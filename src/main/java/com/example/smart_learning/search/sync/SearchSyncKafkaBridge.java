@@ -18,6 +18,7 @@ import java.util.concurrent.Executors;
  * 不在请求线程里等 Kafka metadata：Kafka 不可用时 send 最长会阻塞 max.block.ms，
  * 放到专用线程池可避免拖慢后台保存课程/院校。
  */
+//事务提交后异步发 Kafka（`@TransactionalEventListener(AFTER_COMMIT)` + 专用线程池）
 @Component
 public class SearchSyncKafkaBridge {
 

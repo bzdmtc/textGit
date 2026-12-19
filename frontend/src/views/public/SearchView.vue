@@ -3,7 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchApi, type SearchItem, type SearchResult, type SuggestItem } from '@/api/search'
 import PageHero from '@/components/public/PageHero.vue'
-
+//搜索页：联想下拉、类型 tab、语义开关、纠错提示、结果高亮渲染
 const route = useRoute()
 const router = useRouter()
 

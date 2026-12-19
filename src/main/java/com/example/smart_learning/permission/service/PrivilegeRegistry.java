@@ -2,7 +2,7 @@ package com.example.smart_learning.permission.service;
 
 import java.util.Arrays;
 import java.util.List;
-
+//新增权限点 audit:restore（日志恢复数据）
 public enum PrivilegeRegistry {
 
     ADMIN_ACCESS("admin", "access", "数据看板", "VIEW", "/admin/dashboard", "Setting", 10),

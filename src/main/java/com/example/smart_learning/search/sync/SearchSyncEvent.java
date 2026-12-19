@@ -3,6 +3,7 @@ package com.example.smart_learning.search.sync;
 /**
  * 搜索同步事件。type=course/university，action=UPSERT/DELETE。
  */
+//同步事件 record：`type(course/university)+id+action(UPSERT/DELETE)`，`key()=type:id`
 public record SearchSyncEvent(String type, Long id, String action) {
 
     public static final String COURSE = "course";

@@ -15,7 +15,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-
+//JWT 验签成功后把 userId 放入 MDC，日志中可看到操作人
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 

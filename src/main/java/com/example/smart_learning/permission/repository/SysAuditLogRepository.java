@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+//审计分页检索（目标类型/动作/操作人/时间）与目标类型去重
 public interface SysAuditLogRepository extends JpaRepository<SysAuditLog, Long> {
 
     @Query(value = """

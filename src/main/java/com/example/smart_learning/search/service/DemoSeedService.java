@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 深分页实验数据生成器：1000 万条模拟数据，多线程 bulk 写入。
  * 写入期间关闭 refresh、副本为 0，写完再恢复，避免每批都刷新造成写入放大。
  */
+//Java 版 1000 万条造数（多线程 bulk）
 @Service
 public class DemoSeedService {
 

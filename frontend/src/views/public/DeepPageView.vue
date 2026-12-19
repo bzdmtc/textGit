@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+
 import { searchApi, type DeepPageResult } from '@/api/search'
 
+//深分页实验页：关键词、afterId、size、运行 search_after
 // 默认位置取 1000 万条演示数据的中部，演示 search_after 深翻页
 const afterId = ref(4100000)
 const size = ref(10)

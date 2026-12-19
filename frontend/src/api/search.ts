@@ -1,6 +1,6 @@
 import http from './http'
 import type { ApiResponse } from '@/types'
-
+//`searchApi.search / suggest / deepPage`，`baseURL=/api/v1`
 export interface SearchItem {
   type: 'course' | 'university'
   id: number

@@ -20,6 +20,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.LocalDateTime;
 import java.util.List;
 
+//审计统一入口：写 sys_audit_log + logger AUDIT 写 logs/audit.log；分页/目标类型查询
 @Service
 @Master
 public class AuditService {

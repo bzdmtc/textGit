@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
  * 消费搜索同步事件，按业务主键幂等写入 ES。
  * 项目全局 spring.kafka.listener.auto-startup=false，这里显式开启。
  */
+//`Kafka 消费者：按事件幂等 upsert/delete ES
 @Component
 public class SearchSyncConsumer {
 

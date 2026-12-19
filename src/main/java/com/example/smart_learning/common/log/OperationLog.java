@@ -6,6 +6,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+//自定义操作日志注解：action / targetType / targetId / before / after（SpEL）
+
 /**
  * 操作日志注解：标记在需要记录操作审计的方法上，由 {@link OperationLogAspect} 统一采集。
  * 表达式均为 SpEL，可引用方法参数名、#result（方法返回值）以及 Spring Bean（如 @groupService.forAudit(#id)）。

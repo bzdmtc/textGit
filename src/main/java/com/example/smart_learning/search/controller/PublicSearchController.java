@@ -16,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/public/search")
+//公开接口：搜索 / 联想 / 深分页
 public class PublicSearchController {
 
     private final SearchService searchService;

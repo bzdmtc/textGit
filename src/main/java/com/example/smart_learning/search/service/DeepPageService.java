@@ -18,6 +18,8 @@ import java.util.List;
  * 深分页实验：仅使用 search_after 游标翻页，按 id 升序取 afterId 之后的 size 条。
  * 业务分页禁止 from+size 深翻，演示接口仅用于说明深分页的正确做法。
  */
+
+//深分页实验：仅 `search_after` 游标翻页
 @Service
 public class DeepPageService {
 

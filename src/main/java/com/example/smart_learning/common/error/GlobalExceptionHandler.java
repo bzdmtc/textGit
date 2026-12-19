@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
-
+//全局异常处理：业务/校验/权限异常 WARN，未知异常 ERROR + 堆栈
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

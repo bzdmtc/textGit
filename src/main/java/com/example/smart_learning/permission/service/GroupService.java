@@ -80,6 +80,7 @@ public class GroupService {
                 .toList();
     }
 
+    //权限分组 4 个写操作使用 @OperationLog（AOP 示范模块），并提供 forAudit / privsForAudit 快照方法
     @OperationLog(action = "GROUP_CREATE", targetType = "GROUP", targetId = "#result.id", after = "#result")
     @Transactional
     public GroupDto create(GroupRequest request) {

@@ -23,6 +23,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 
+//审计查询接口 + 恢复接口 POST /api/v1/admin/audit-logs/{id}/restore
 @RestController
 @RequestMapping("/api/v1/admin/audit-logs")
 public class AuditAdminController {
