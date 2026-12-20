@@ -1,4 +1,4 @@
-package com.example.smart_learning.chat.service;
+package com.example.smart_learning.common.crypto;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

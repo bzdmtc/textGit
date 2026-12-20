@@ -1,6 +1,7 @@
 package com.example.smart_learning.permission.service;
 
 import com.example.smart_learning.common.api.PageResult;
+import com.example.smart_learning.common.crypto.ContactHashService;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
@@ -38,6 +39,7 @@ public class UserAdminService {
 
     private final SysDeptRepository deptRepository;
     private final SysUserRepository userRepository;
+    private final ContactHashService contactHashService;
     private final SysGroupRepository groupRepository;
     private final SysUserGroupRepository userGroupRepository;
     private final SysPositionRepository positionRepository;
@@ -48,6 +50,7 @@ public class UserAdminService {
 
     public UserAdminService(SysDeptRepository deptRepository,
                             SysUserRepository userRepository,
+                            ContactHashService contactHashService,
                             SysGroupRepository groupRepository,
                             SysUserGroupRepository userGroupRepository,
                             SysPositionRepository positionRepository,
@@ -57,6 +60,7 @@ public class UserAdminService {
                             AuditService auditService) {
         this.deptRepository = deptRepository;
         this.userRepository = userRepository;
+        this.contactHashService = contactHashService;
         this.groupRepository = groupRepository;
         this.userGroupRepository = userGroupRepository;
         this.positionRepository = positionRepository;
@@ -107,10 +111,13 @@ public class UserAdminService {
         if (userRepository.existsByAccount(account)) {
             throw new BusinessException(ErrorCode.CONFLICT, "账号已存在");
         }
-        if (request.phone() != null && userRepository.existsByPhone(request.phone())) {
+        String phone = blankToNull(request.phone());
+        String email = blankToNull(request.email());
+        // 手机号/邮箱列已加密，查重走盲索引（HMAC 摘要）
+        if (phone != null && userRepository.existsByPhoneHash(contactHashService.phoneHash(phone))) {
             throw new BusinessException(ErrorCode.PHONE_EXISTS);
         }
-        if (request.email() != null && userRepository.existsByEmail(request.email())) {
+        if (email != null && userRepository.existsByEmailHash(contactHashService.emailHash(email))) {
             throw new BusinessException(ErrorCode.EMAIL_EXISTS);
         }
         SysUser user = new SysUser();
@@ -120,8 +127,10 @@ public class UserAdminService {
         user.setNickname(request.nickname());
         user.setPosition(blankToNull(request.position()));
         assignDepartment(user, request.deptId());
-        user.setPhone(blankToNull(request.phone()));
-        user.setEmail(blankToNull(request.email()));
+        user.setPhone(phone);
+        user.setPhoneHash(contactHashService.phoneHash(phone));
+        user.setEmail(email);
+        user.setEmailHash(contactHashService.emailHash(email));
         user.setStatus("ACTIVE");
         user.setPrivVersion(0L);
         user = userRepository.save(user);
@@ -148,12 +157,14 @@ public class UserAdminService {
     public UserDto update(Long id, UserUpdateRequest request) {
         SysUser user = requireUser(id);
         UserDto before = toDto(user);
-        if (request.phone() != null && !request.phone().equals(user.getPhone())
-                && userRepository.existsByPhone(request.phone())) {
+        String phone = blankToNull(request.phone());
+        String email = blankToNull(request.email());
+        if (phone != null && !phone.equals(user.getPhone())
+                && userRepository.existsByPhoneHash(contactHashService.phoneHash(phone))) {
             throw new BusinessException(ErrorCode.PHONE_EXISTS);
         }
-        if (request.email() != null && !request.email().equalsIgnoreCase(user.getEmail())
-                && userRepository.existsByEmail(request.email())) {
+        if (email != null && !email.equalsIgnoreCase(user.getEmail())
+                && userRepository.existsByEmailHash(contactHashService.emailHash(email))) {
             throw new BusinessException(ErrorCode.EMAIL_EXISTS);
         }
         String oldPosition = user.getPosition();
@@ -163,8 +174,10 @@ public class UserAdminService {
         user.setNickname(request.nickname());
         user.setPosition(newPosition);
         assignDepartment(user, request.deptId());
-        user.setPhone(blankToNull(request.phone()));
-        user.setEmail(blankToNull(request.email()));
+        user.setPhone(phone);
+        user.setPhoneHash(contactHashService.phoneHash(phone));
+        user.setEmail(email);
+        user.setEmailHash(contactHashService.emailHash(email));
         user.setAvatar(request.avatar());
         user = userRepository.save(user);
 

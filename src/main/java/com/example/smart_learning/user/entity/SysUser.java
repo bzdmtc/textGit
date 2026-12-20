@@ -1,7 +1,9 @@
 package com.example.smart_learning.user.entity;
 
+import com.example.smart_learning.common.crypto.EncryptedStringConverter;
 import com.example.smart_learning.common.domain.BaseEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -30,11 +32,23 @@ public class SysUser extends BaseEntity {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    @Column(length = 32)
+    /** 手机号：数据库存 AES-GCM 密文，业务代码读写明文 */
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(length = 128)
     private String phone;
 
-    @Column(length = 128)
+    /** 手机号盲索引 HMAC-SHA256(phone)，用于加密列的等值查询与唯一约束 */
+    @Column(name = "phone_hash", length = 64, unique = true)
+    private String phoneHash;
+
+    /** 邮箱：数据库存 AES-GCM 密文，业务代码读写明文 */
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(length = 255)
     private String email;
+
+    /** 邮箱盲索引 HMAC-SHA256(email)，用于加密列的等值查询与唯一约束 */
+    @Column(name = "email_hash", length = 64, unique = true)
+    private String emailHash;
 
     @Column(length = 64)
     private String realname;

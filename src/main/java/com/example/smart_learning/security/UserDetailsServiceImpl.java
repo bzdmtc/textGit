@@ -1,5 +1,6 @@
 package com.example.smart_learning.security;
 
+import com.example.smart_learning.common.crypto.ContactHashService;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.permission.dto.PermissionSnapshot;
 import com.example.smart_learning.permission.service.PermissionService;
@@ -16,10 +17,14 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     private final SysUserRepository userRepository;
     private final PermissionService permissionService;
+    private final ContactHashService contactHashService;
 
-    public UserDetailsServiceImpl(SysUserRepository userRepository, PermissionService permissionService) {
+    public UserDetailsServiceImpl(SysUserRepository userRepository,
+                                  PermissionService permissionService,
+                                  ContactHashService contactHashService) {
         this.userRepository = userRepository;
         this.permissionService = permissionService;
+        this.contactHashService = contactHashService;
     }
 
     @Override
@@ -42,7 +47,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Master
     @Transactional(readOnly = true)
     public LoginUser loadByPhone(String phone) {
-        SysUser user = userRepository.findByPhone(phone)
+        SysUser user = userRepository.findByPhoneHash(contactHashService.phoneHash(phone))
                 .orElseThrow(() -> new UsernameNotFoundException("用户不存在"));
         return toLoginUser(user);
     }
@@ -50,7 +55,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Master
     @Transactional(readOnly = true)
     public LoginUser loadByEmail(String email) {
-        SysUser user = userRepository.findByEmail(email)
+        SysUser user = userRepository.findByEmailHash(contactHashService.emailHash(email))
                 .orElseThrow(() -> new UsernameNotFoundException("用户不存在"));
         return toLoginUser(user);
     }

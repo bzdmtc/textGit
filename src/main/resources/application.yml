@@ -20,7 +20,9 @@ spring:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      # 敏感值支持 ENC(密文)：启动时由 EncryptedPropertyPostProcessor 用主密钥解密
+      # （生成密文：node scripts/encrypt-config.mjs "明文"；KEY=环境变量 CONFIG_MASTER_KEY 或 ./config-master.key）
+      password: ${REDIS_PASSWORD:ENC(_c4JR9xAKM0HBV-Q.LkJLKt8K4zujKj9SdKiuciBeUtZyEApXtCo)}
       timeout: 3s
   elasticsearch:
     uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
@@ -81,18 +83,20 @@ app:
     master:
       url: jdbc:mysql://localhost:3306/smart_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
       username: ${DB_MASTER_USERNAME:smart_learning_app}
-      password: ${DB_MASTER_PASSWORD:}
+      # 默认值为 ENC(密文)；部署时可用环境变量 DB_MASTER_PASSWORD 直接覆盖（覆盖后无需主密钥）
+      password: ${DB_MASTER_PASSWORD:ENC(ms_u18K5AIwQwejd.-cQRwX7-Wr5tFwZ3t_V9H7jVG2IqDZ-HxGUCY50nIns0XG4D8x56KA)}
       maximum-pool-size: 10
       minimum-idle: 2
     read:
       # 本机演示默认与主库同库；如需独立只读库，把库名改为 smart_learning_read 并配置只读账号
       url: jdbc:mysql://localhost:3306/smart_learning?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
       username: ${DB_READ_USERNAME:smart_learning_app}
-      password: ${DB_READ_PASSWORD:}
+      password: ${DB_READ_PASSWORD:ENC(RNg-6mup_cXyF7pz.SD04a5xw-uG9uGTQP29OjT-AC_W66SNsfa4YNaFIP1wz9T7EmYWk6A)}
       maximum-pool-size: 10
       minimum-idle: 2
   jwt:
-    secret: ${JWT_SECRET:}
+    # Base64 编码的 HMAC 密钥，解码后至少 32 字节；默认值为 ENC(密文)，可用 JWT_SECRET 覆盖
+    secret: ${JWT_SECRET:ENC(8R1nWoFC203zlKfx.g6R_0tfqIQLHoEr7VVpt82wuu4dxP_VnNMT8TpqP-sPKp92Xy4ix42DmwcnA6XWGso9LSLmZzPjKOUde)}
     access-ttl: PT2H
     refresh-ttl: P7D
   auth:

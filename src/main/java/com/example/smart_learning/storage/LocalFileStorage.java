@@ -14,13 +14,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 @Service
@@ -31,6 +36,7 @@ public class LocalFileStorage implements FileStorageService {
             "doc", "docx", "ppt", "pptx", "xls", "xlsx");
     private static final Set<String> ALLOWED_CATEGORIES = Set.of(
             "course", "avatar", "article", "material", "banner", "common");
+    private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-fA-F]{64}$");
     private static final String META_FILE = "meta.properties";
     private static final int MIN_CHUNK_SIZE = 256 * 1024;
     private static final int MAX_CHUNK_SIZE = 16 * 1024 * 1024;
@@ -52,6 +58,8 @@ public class LocalFileStorage implements FileStorageService {
         String safeCategory = validateCategory(category);
         String originalName = validateOriginalName(file.getOriginalFilename());
         String extension = extensionOf(originalName);
+        // 魔数校验：读文件头确认真实类型与扩展名一致（防改扩展名伪装）
+        validateMagic(file, extension);
         String storedName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
         Path directory = root.resolve(safeCategory).normalize();
         Path target = directory.resolve(storedName).normalize();
@@ -75,6 +83,7 @@ public class LocalFileStorage implements FileStorageService {
         String safeCategory = validateCategory(request.category());
         String originalName = validateOriginalName(request.fileName());
         String extension = extensionOf(originalName);
+        String sha256 = normalizeSha256(request.sha256());
         long fileSize = request.fileSize();
         if (fileSize <= 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "文件大小必须大于 0");
@@ -101,14 +110,15 @@ public class LocalFileStorage implements FileStorageService {
             if (!existing.fileName().equals(originalName)
                     || existing.fileSize() != fileSize
                     || existing.chunkSize() != chunkSize
-                    || !existing.category().equals(safeCategory)) {
+                    || !existing.category().equals(safeCategory)
+                    || !Objects.equals(existing.sha256(), sha256)) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "分片任务与文件不匹配");
             }
             return new ChunkInitResult(uploadId, chunkSize, totalChunks,
                     uploadedChunks(directory, totalChunks, chunkSize, fileSize));
         }
 
-        ChunkMeta metaValue = new ChunkMeta(originalName, fileSize, chunkSize, totalChunks, safeCategory);
+        ChunkMeta metaValue = new ChunkMeta(originalName, fileSize, chunkSize, totalChunks, safeCategory, sha256);
         try {
             Files.createDirectories(directory);
             writeMeta(meta, metaValue);
@@ -185,6 +195,13 @@ public class LocalFileStorage implements FileStorageService {
                 Files.deleteIfExists(target);
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "合并后的文件大小不正确");
             }
+            // 客户端在 init 时提供了整文件 SHA-256 的话，合并后校验传输完整性
+            if (meta.sha256() != null && !meta.sha256().equalsIgnoreCase(sha256Of(target))) {
+                Files.deleteIfExists(target);
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "文件完整性校验失败");
+            }
+            // 合并后同样做魔数校验，防止改扩展名把伪装文件上传成功
+            validateMagicOfFile(target, extension);
             deleteDirectory(directory);
             return new StoredFile("/uploads/" + meta.category() + "/" + storedName,
                     meta.fileName(), meta.fileSize());
@@ -229,7 +246,8 @@ public class LocalFileStorage implements FileStorageService {
                     Long.parseLong(props.getProperty("fileSize", "0")),
                     Integer.parseInt(props.getProperty("chunkSize", "0")),
                     Integer.parseInt(props.getProperty("totalChunks", "0")),
-                    props.getProperty("category", "common"));
+                    props.getProperty("category", "common"),
+                    blankToNull(props.getProperty("sha256")));
         } catch (Exception ex) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "分片任务信息损坏");
         }
@@ -242,6 +260,9 @@ public class LocalFileStorage implements FileStorageService {
         props.setProperty("chunkSize", String.valueOf(meta.chunkSize()));
         props.setProperty("totalChunks", String.valueOf(meta.totalChunks()));
         props.setProperty("category", meta.category());
+        if (meta.sha256() != null) {
+            props.setProperty("sha256", meta.sha256());
+        }
         try (OutputStream out = Files.newOutputStream(metaFile, StandardOpenOption.CREATE_NEW)) {
             props.store(out, "chunk upload metadata");
         }
@@ -295,6 +316,101 @@ public class LocalFileStorage implements FileStorageService {
         return filename.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
+    // ---------------------------------------------------------------------
+    // 文件安全校验：魔数（文件头）与整文件哈希
+    // ---------------------------------------------------------------------
+
+    /** 文本类文件（svg/txt）没有固定魔数，跳过头部校验 */
+    private static boolean hasMagic(String extension) {
+        return !"svg".equals(extension) && !"txt".equals(extension);
+    }
+
+    private static void validateMagic(MultipartFile file, String extension) {
+        if (!hasMagic(extension)) {
+            return;
+        }
+        try (InputStream in = file.getInputStream()) {
+            if (!magicMatches(extension, in.readNBytes(12))) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "文件内容与扩展名不符");
+            }
+        } catch (IOException ex) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "读取文件失败");
+        }
+    }
+
+    private static void validateMagicOfFile(Path file, String extension) {
+        if (!hasMagic(extension)) {
+            return;
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            if (!magicMatches(extension, in.readNBytes(12))) {
+                Files.deleteIfExists(file);
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "文件内容与扩展名不符");
+            }
+        } catch (IOException ex) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "读取文件失败");
+        }
+    }
+
+    /** 真实文件头是否与扩展名匹配（head 为文件开头最多 12 个字节） */
+    private static boolean magicMatches(String extension, byte[] head) {
+        return switch (extension) {
+            case "jpg", "jpeg" -> startsWith(head, 0, 0xFF, 0xD8, 0xFF);
+            case "png" -> startsWith(head, 0, 0x89, 0x50, 0x4E, 0x47);
+            case "gif" -> startsWith(head, 0, 0x47, 0x49, 0x46, 0x38);
+            case "pdf" -> startsWith(head, 0, 0x25, 0x50, 0x44, 0x46);
+            case "zip", "docx", "xlsx", "pptx" -> startsWith(head, 0, 0x50, 0x4B, 0x03, 0x04);
+            case "webp" -> startsWith(head, 0, 0x52, 0x49, 0x46, 0x46)
+                    && startsWith(head, 8, 0x57, 0x45, 0x42, 0x50);
+            case "mp4" -> startsWith(head, 4, 0x66, 0x74, 0x79, 0x70);
+            default -> false;
+        };
+    }
+
+    private static boolean startsWith(byte[] head, int offset, int... magic) {
+        if (head.length < offset + magic.length) {
+            return false;
+        }
+        for (int i = 0; i < magic.length; i++) {
+            if ((head[offset + i] & 0xFF) != magic[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 流式计算文件 SHA-256（十六进制小写），不把整个文件读进内存 */
+    private static String sha256Of(Path file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = Files.newInputStream(file)) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    digest.update(buffer, 0, n);
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static String normalizeSha256(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String value = raw.trim().toLowerCase(Locale.ROOT);
+        if (!SHA256_PATTERN.matcher(value).matches()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "sha256 必须是 64 位十六进制字符串");
+        }
+        return value;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private void deleteDirectory(Path directory) {
         if (!Files.exists(directory)) {
             return;
@@ -312,6 +428,7 @@ public class LocalFileStorage implements FileStorageService {
         }
     }
 
-    private record ChunkMeta(String fileName, long fileSize, int chunkSize, int totalChunks, String category) {
+    private record ChunkMeta(String fileName, long fileSize, int chunkSize, int totalChunks,
+                             String category, String sha256) {
     }
 }

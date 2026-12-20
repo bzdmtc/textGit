@@ -9,6 +9,7 @@ import com.example.smart_learning.auth.dto.TokenResponse;
 import com.example.smart_learning.auth.dto.UserProfile;
 import com.example.smart_learning.auth.entity.RefreshToken;
 import com.example.smart_learning.auth.repository.RefreshTokenRepository;
+import com.example.smart_learning.common.crypto.ContactHashService;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
@@ -58,6 +59,7 @@ public class AuthService {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final SysUserRepository userRepository;
+    private final ContactHashService contactHashService;
     private final SysUserGroupRepository userGroupRepository;
     private final SysGroupRepository groupRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -70,6 +72,7 @@ public class AuthService {
     private final Duration refreshTtl;
 
     public AuthService(SysUserRepository userRepository,
+                       ContactHashService contactHashService,
                        SysUserGroupRepository userGroupRepository,
                        SysGroupRepository groupRepository,
                        RefreshTokenRepository refreshTokenRepository,
@@ -81,6 +84,7 @@ public class AuthService {
                        StringRedisTemplate redis,
                        @Value("${app.jwt.refresh-ttl:P7D}") Duration refreshTtl) {
         this.userRepository = userRepository;
+        this.contactHashService = contactHashService;
         this.userGroupRepository = userGroupRepository;
         this.groupRepository = groupRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -99,9 +103,10 @@ public class AuthService {
         checkLoginCooldown(account);
         // 账号密码登录每次都必须通过图形验证码
         captchaService.verify(request.captchaId(), request.captchaCode());
+        // 手机号/邮箱列已加密，按盲索引（HMAC 摘要）做等值匹配
         SysUser user = userRepository.findByAccount(account)
-                .or(() -> userRepository.findByPhone(account))
-                .or(() -> userRepository.findByEmail(account))
+                .or(() -> userRepository.findByPhoneHash(contactHashService.phoneHash(account)))
+                .or(() -> userRepository.findByEmailHash(contactHashService.emailHash(account)))
                 .orElse(null);
         if (user == null) {
             recordLoginFailure(account);
@@ -124,7 +129,7 @@ public class AuthService {
     public TokenResponse loginByEmail(EmailLoginRequest request) {
         captchaService.verify(request.captchaId(), request.captchaCode());
         verificationCodeService.verify("email", request.email(), request.code());
-        SysUser user = userRepository.findByEmail(request.email())
+        SysUser user = userRepository.findByEmailHash(contactHashService.emailHash(request.email()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND, "该邮箱未注册，请先注册"));
         ensureActive(user);
         user.setLastLoginAt(LocalDateTime.now(ZoneOffset.UTC));
@@ -162,10 +167,10 @@ public class AuthService {
     private TokenResponse createAccount(RegisterRequest request, String target, boolean phoneTarget, String channel) {
         verificationCodeService.verify(channel, target, request.code());
 
-        if (phoneTarget && userRepository.existsByPhone(target)) {
+        if (phoneTarget && userRepository.existsByPhoneHash(contactHashService.phoneHash(target))) {
             throw new BusinessException(ErrorCode.PHONE_EXISTS, "该手机号已注册，请直接登录");
         }
-        if (!phoneTarget && userRepository.existsByEmail(target)) {
+        if (!phoneTarget && userRepository.existsByEmailHash(contactHashService.emailHash(target))) {
             throw new BusinessException(ErrorCode.EMAIL_EXISTS, "该邮箱已注册，请直接登录");
         }
 
@@ -174,6 +179,7 @@ public class AuthService {
         if (phoneTarget) {
             user.setAccount(uniqueAccount("u" + target));
             user.setPhone(target);
+            user.setPhoneHash(contactHashService.phoneHash(target));
             if (nickname.isEmpty()) {
                 nickname = "学员" + target.substring(target.length() - 4);
             }
@@ -181,6 +187,7 @@ public class AuthService {
             String prefix = target.substring(0, target.indexOf('@'));
             user.setAccount(uniqueAccount("e_" + prefix));
             user.setEmail(target);
+            user.setEmailHash(contactHashService.emailHash(target));
             if (nickname.isEmpty()) {
                 nickname = prefix;
             }

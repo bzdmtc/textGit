@@ -8,17 +8,18 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface SysUserRepository extends JpaRepository<SysUser, Long> {
 
+    // phone / email 已加密存储（每次密文不同），不能再做 LIKE 模糊匹配；
+    // 按手机号、邮箱查找改走下方基于盲索引的等值查询。
     @Query("select u from SysUser u where (:keyword is null or :keyword = '' " +
             "or lower(u.account) like lower(concat('%', :keyword, '%')) " +
             "or lower(coalesce(u.realname, '')) like lower(concat('%', :keyword, '%')) " +
             "or lower(coalesce(u.nickname, '')) like lower(concat('%', :keyword, '%')) " +
-            "or lower(coalesce(u.position, '')) like lower(concat('%', :keyword, '%')) " +
-            "or coalesce(u.phone, '') like concat('%', :keyword, '%') " +
-            "or lower(coalesce(u.email, '')) like lower(concat('%', :keyword, '%'))) " +
+            "or lower(coalesce(u.position, '')) like lower(concat('%', :keyword, '%'))) " +
             "and (:status is null or u.status = :status) " +
             "and (:position is null or u.position = :position) " +
             "order by u.id asc")
@@ -29,15 +30,20 @@ public interface SysUserRepository extends JpaRepository<SysUser, Long> {
 
     Optional<SysUser> findByAccount(String account);
 
-    Optional<SysUser> findByPhone(String phone);
+    Optional<SysUser> findByPhoneHash(String phoneHash);
 
-    Optional<SysUser> findByEmail(String email);
+    Optional<SysUser> findByEmailHash(String emailHash);
 
-    boolean existsByPhone(String phone);
+    boolean existsByPhoneHash(String phoneHash);
 
-    boolean existsByEmail(String email);
+    boolean existsByEmailHash(String emailHash);
 
     boolean existsByAccount(String account);
+
+    /** 历史数据迁移用：联系方式仍是明文或缺少盲索引的行（启动时由 ContactEncryptionMigration 处理） */
+    @Query("select u from SysUser u where (u.phoneHash is null and u.phone is not null) " +
+            "or (u.emailHash is null and u.email is not null)")
+    List<SysUser> findMissingContactHash();
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update SysUser u set u.privVersion = u.privVersion + 1 " +

@@ -93,6 +93,22 @@ DB_MASTER_PASSWORD=... DB_READ_PASSWORD=... REDIS_PASSWORD=... JWT_SECRET=... ./
 
 JWT 密钥需为 Base64 编码、解码后至少 32 字节，可用 `openssl rand -base64 32` 生成。
 
+### 敏感配置加密（ENC）
+
+`application.yml` 中敏感项的默认值以 `ENC(密文)` 形式保存（AES-256-GCM；密文可以入库，主密钥不入库）。
+启动时 `EncryptedPropertyPostProcessor` 用主密钥解密，主密钥来自环境变量 `CONFIG_MASTER_KEY`
+或项目根目录下已被 `.gitignore` 忽略的 `config-master.key`：
+
+```bash
+node scripts/encrypt-config.mjs key              # 生成主密钥并写入 ./config-master.key
+node scripts/encrypt-config.mjs "your-password"  # 加密明文，输出 ENC(密文) 填到配置文件
+```
+
+- 没有主密钥文件、也没有设置 `CONFIG_MASTER_KEY` 时，用环境变量覆盖敏感项（如 `DB_MASTER_PASSWORD`），
+  或按示例文件 `application-local.yml.example` 填明文，同样可以启动。
+- 支持 `${ENV:ENC(密文)}` 写法：设置了环境变量就直接使用环境变量，无需主密钥。
+- `config-master.key` 丢失后已加密的配置无法解密；生产环境请用 KMS / 部署平台 Secret 托管主密钥。
+
 ## 数据库初始化
 
 MySQL 8 实例中创建主库 `smart_learning` 与应用账号（密码请替换为强密码，并通过 `application-local.yml` 或环境变量配置给应用）：

@@ -3,10 +3,12 @@ package com.example.smart_learning.chat.service;
 import com.example.smart_learning.chat.dto.LlmDtos;
 import com.example.smart_learning.chat.entity.LlmSetting;
 import com.example.smart_learning.chat.repository.LlmSettingRepository;
+import com.example.smart_learning.common.crypto.SecretCipher;
 import com.example.smart_learning.common.datasource.Master;
 import com.example.smart_learning.common.error.BusinessException;
 import com.example.smart_learning.common.error.ErrorCode;
 import com.example.smart_learning.security.SecurityUtils;
+import com.example.smart_learning.security.UrlSafety;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,6 +53,10 @@ public class LlmSettingsService {
     @Value("${app.ai.temperature:0.3}")
     private double defaultTemperature;
 
+    /** 防 SSRF：管理员配置的模型地址只允许访问公网 http/https 地址（内网部署模型时可显式关闭） */
+    @Value("${app.ai.ssrf-guard-enabled:true}")
+    private boolean ssrfGuardEnabled;
+
     public LlmSettingsService(LlmSettingRepository repository, SecretCipher cipher, LlmClient llmClient) {
         this.repository = repository;
         this.cipher = cipher;
@@ -91,6 +97,13 @@ public class LlmSettingsService {
             URI.create(baseUrl);
         } catch (Exception ex) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "Base URL 格式不正确");
+        }
+        if (ssrfGuardEnabled) {
+            try {
+                UrlSafety.assertPublicHttp(baseUrl);
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "Base URL 不允许：" + ex.getMessage());
+            }
         }
         String model = trim(request.model());
         if (model == null) {
