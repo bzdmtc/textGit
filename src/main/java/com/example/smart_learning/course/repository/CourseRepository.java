@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
-
+//Repository：只写一个接口，就能增删改查
 public interface CourseRepository extends JpaRepository<Course, Long> {
 
     @Query("select c from Course c where (:keyword is null or :keyword = '' " +

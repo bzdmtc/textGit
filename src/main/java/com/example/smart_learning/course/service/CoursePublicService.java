@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+//Service 是真正干活的地方，三件事要做：调用 Repository 取数据、控制事务和读写路由、把 Entity 转成 DTO 返回给前台。
 @Service
 public class CoursePublicService {
 

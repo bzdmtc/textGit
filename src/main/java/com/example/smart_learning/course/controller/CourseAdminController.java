@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+//Controller：把数据变成 HTTP 接口给前端
+//Controller 的活很简单：收参数 → 调 Service → 包一层统一响应格式。它不直接碰数据库。
 @RestController
 @RequestMapping("/api/v1/admin/courses")
 public class CourseAdminController {

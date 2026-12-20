@@ -25,7 +25,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-
+// Controller：把数据变成 HTTP 接口给前端
+//
+//Controller 的活很简单：收参数 → 调 Service → 包一层统一响应格式。它不直接碰数据库。
+//
+//公开查询接口
 @RestController
 @RequestMapping("/api/v1/public")
 public class PublicController {

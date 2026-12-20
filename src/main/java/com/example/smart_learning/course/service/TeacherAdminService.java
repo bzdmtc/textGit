@@ -15,9 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
+// 类上注解：这个 Service 的所有方法都走主库（管理端改了数据要马上能读到）
 @Master
 public class TeacherAdminService {
-
+    // 构造器注入 Repository 等依赖
     private final TeacherRepository teacherRepository;
     private final DataScopeService dataScopeService;
     private final AuditService auditService;

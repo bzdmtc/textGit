@@ -12,11 +12,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-
+//@Entity 一张表，@Id 是主键，@Column 对列名，Java 字段的类型对应 SQL 类型。项目里 30 多张表都是这么写的。
 @Getter
 @Setter
 @NoArgsConstructor
+// 告诉 JPA：这是一个实体类，对应数据库的一张表
 @Entity
+// 表名
 @Table(name = "course")
 public class Course extends BaseEntity {
 
