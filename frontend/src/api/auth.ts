@@ -43,7 +43,8 @@ export const authApi = {
     return http.post<ApiResponse<CodeSentResponse>>('/auth/sms/code', { phone })
   },
   sendEmailCode(email: string) {
-    return http.post<ApiResponse<CodeSentResponse>>('/auth/email/code', { email })
+    // 真实 SMTP 发信（QQ 邮箱握手）可能较慢，单独放宽超时，避免前端 15s 默认超时误报失败
+    return http.post<ApiResponse<CodeSentResponse>>('/auth/email/code', { email }, { timeout: 90000 })
   },
   loginByEmail(payload: EmailLoginPayload) {
     return http.post<ApiResponse<TokenResponse>>('/auth/email/login', payload)
