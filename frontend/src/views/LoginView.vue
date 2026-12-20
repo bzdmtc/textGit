@@ -12,11 +12,11 @@ const store = useAuthStore()
 
 const tab = ref('account')
 const mode = ref<'login' | 'register'>('login')
-const accountForm = reactive({ account: 'admin', password: 'Admin@123' })
+const accountForm = reactive({ account: '', password: '' })
 const registerForm = reactive({ target: '', code: '', password: '', nickname: '' })
 const phonePattern = /^1[3-9]\d{9}$/
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-const emailForm = reactive({ email: 'student@example.com', code: '' })
+const emailForm = reactive({ email: '', code: '' })
 const loginCaptcha = reactive({ id: '', image: '', code: '' })
 const sending = ref(false)
 const countdown = ref(0)
@@ -241,7 +241,6 @@ async function submitRegister() {
         <div class="panel-head">
           <div>
             <h2>{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h2>
-            <p>{{ mode === 'login' ? '登录后继续你的备考计划' : '验证码注册，注册成功自动登录' }}</p>
           </div>
           <router-link to="/" class="back-home">返回首页</router-link>
         </div>
@@ -316,7 +315,7 @@ async function submitRegister() {
         <template v-else>
           <el-form label-position="top" @keyup.enter="submitRegister">
             <el-form-item label="手机号 / 邮箱">
-              <el-input v-model="registerForm.target" placeholder="请输入手机号或邮箱，用于接收验证码" />
+              <el-input v-model="registerForm.target" placeholder="请输入手机号或邮箱" />
             </el-form-item>
             <el-form-item label="验证码">
               <div style="display: flex; gap: 10px; width: 100%">
@@ -331,11 +330,11 @@ async function submitRegister() {
                 v-model="registerForm.password"
                 type="password"
                 show-password
-                placeholder="至少 6 位，设置后可用密码登录"
+                placeholder="至少 6 位"
               />
             </el-form-item>
             <el-form-item label="昵称（可选）">
-              <el-input v-model="registerForm.nickname" maxlength="64" placeholder="不填则自动生成" />
+              <el-input v-model="registerForm.nickname" maxlength="64" placeholder="请输入昵称" />
             </el-form-item>
             <el-button type="primary" style="width: 100%" :loading="store.loading" @click="submitRegister">
               注册并登录
@@ -347,9 +346,7 @@ async function submitRegister() {
           </div>
         </template>
 
-        <div v-if="mode === 'login'" class="demo-hint">
-          演示账号：admin / Admin@123<br />
-          邮箱验证码登录为无密码登录；开发环境验证码输出到后端日志。<br />
+        <div v-if="mode === 'login'" class="multi-login-row">
           <a class="multi-login" @click="openNewWindowLogin">在新窗口登录其他账号</a>
         </div>
       </section>
@@ -521,12 +518,6 @@ async function submitRegister() {
   color: var(--text-strong);
 }
 
-.panel-head p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
 .back-home {
   font-size: 12px;
   color: var(--text-faint);
@@ -605,13 +596,11 @@ async function submitRegister() {
   text-decoration: underline;
 }
 
-.demo-hint {
+.multi-login-row {
   margin-top: auto;
   padding-top: 20px;
-  border-top: 1px dashed var(--line);
-  font-size: 12px;
-  line-height: 1.9;
-  color: var(--text-faint);
+  text-align: center;
+  font-size: 12.5px;
 }
 
 .multi-login {
