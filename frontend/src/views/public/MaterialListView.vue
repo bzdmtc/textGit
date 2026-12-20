@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Document, Download, Search } from '@element-plus/icons-vue'
+import { Document, Download } from '@element-plus/icons-vue'
 import { publicApi } from '@/api/public'
 import type { Material } from '@/types'
 import PageHero from '@/components/public/PageHero.vue'
@@ -12,17 +12,10 @@ const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md'])
 
 const materials = ref<Material[]>([])
 const subject = ref('')
-const keyword = ref('')
 const loading = ref(false)
 const downloadingId = ref<number | null>(null)
 const downloadProgress = ref(0)
 const subjects = ['政治', '英语', '数学', '管综', '法硕', '专业课']
-
-const filteredMaterials = computed(() => {
-  const q = keyword.value.trim().toLowerCase()
-  if (!q) return materials.value
-  return materials.value.filter((item) => item.title.toLowerCase().includes(q))
-})
 
 async function load() {
   loading.value = true
@@ -36,7 +29,6 @@ async function load() {
 
 function reset() {
   subject.value = ''
-  keyword.value = ''
   load()
 }
 
@@ -152,16 +144,6 @@ onMounted(load)
             <el-radio-button value="">全部</el-radio-button>
             <el-radio-button v-for="item in subjects" :key="item" :value="item">{{ item }}</el-radio-button>
           </el-radio-group>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">搜索</span>
-          <el-input
-            v-model="keyword"
-            placeholder="输入资料名称"
-            clearable
-            style="width: 280px"
-            :prefix-icon="Search"
-          />
           <div class="filter-actions">
             <el-button @click="reset">重置</el-button>
           </div>
@@ -169,11 +151,11 @@ onMounted(load)
       </FilterPanel>
 
       <div class="result-summary">
-        <span>共找到 <strong>{{ filteredMaterials.length }}</strong> 份资料</span>
+        <span>共找到 <strong>{{ materials.length }}</strong> 份资料</span>
       </div>
 
       <div v-loading="loading" class="material-list">
-        <div v-for="material in filteredMaterials" :key="material.id" class="material-card">
+        <div v-for="material in materials" :key="material.id" class="material-card">
           <div class="icon">
             <el-icon><Document /></el-icon>
             <span>{{ extensionOf(material.fileUrl).toUpperCase() || '资料' }}</span>
@@ -196,7 +178,7 @@ onMounted(load)
           </el-button>
         </div>
       </div>
-      <el-empty v-if="!loading && filteredMaterials.length === 0" description="暂无符合条件的资料">
+      <el-empty v-if="!loading && materials.length === 0" description="暂无符合条件的资料">
         <el-button type="primary" @click="reset">清空筛选条件</el-button>
       </el-empty>
     </div>

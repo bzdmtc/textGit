@@ -23,6 +23,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -78,8 +79,13 @@ public class UniversityPublicService {
 
     @Transactional(readOnly = true)
     public UniversityOptionsDto options() {
+        // 层次选项始终包含“普通本科”，即使库中暂无该层次院校也允许按此筛选
+        List<String> levels = new ArrayList<>(universityRepository.distinctLevels());
+        if (!levels.contains("普通本科")) {
+            levels.add("普通本科");
+        }
         return new UniversityOptionsDto(universityRepository.distinctProvinces(),
-                universityRepository.distinctLevels(), universityRepository.distinctTypes());
+                levels, universityRepository.distinctTypes());
     }
 
     @Transactional(readOnly = true)

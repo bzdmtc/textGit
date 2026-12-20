@@ -91,15 +91,18 @@ async function logout() {
           <el-autocomplete
             v-model="keyword"
             :fetch-suggestions="fetchSuggestions"
-            :prefix-icon="Search"
             :debounce="250"
             :trigger-on-focus="false"
-            placeholder="搜索感兴趣的课程/院校/内容"
+            placeholder="搜索感兴趣的课程、院校"
             clearable
             value-key="value"
             @select="handleSelect"
             @keyup.enter="submitSearch"
-          />
+          >
+            <template #prefix>
+              <el-icon class="search-trigger" title="搜索" @click="submitSearch"><Search /></el-icon>
+            </template>
+          </el-autocomplete>
         </div>
         <div class="header-actions">
           <template v-if="store.isLoggedIn">
@@ -279,6 +282,15 @@ async function logout() {
 
 .header-search :deep(.el-input__prefix) {
   color: var(--text-faint);
+}
+
+.header-search :deep(.search-trigger) {
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.header-search :deep(.search-trigger:hover) {
+  color: var(--brand);
 }
 
 .header-actions {
