@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { searchApi, type SearchItem, type SearchResult, type SuggestItem } from '@/api/search'
+import { searchApi, type SearchItem, type SearchResult } from '@/api/search'
 import PageHero from '@/components/public/PageHero.vue'
 //搜索页：联想下拉、类型 tab、语义开关、纠错提示、结果高亮渲染
 const route = useRoute()
@@ -93,24 +93,6 @@ function openItem(item: SearchItem) {
   }
 }
 
-async function fetchSuggestions(query: string, callback: (items: Array<{ value: string }>) => void) {
-  if (!query.trim()) {
-    callback([])
-    return
-  }
-  try {
-    const response = await searchApi.suggest({ q: query.trim(), type: type.value, size: 8 })
-    callback((response.data.data as SuggestItem[]).map((item) => ({ value: item.text })))
-  } catch {
-    callback([])
-  }
-}
-
-function handleSelect(item: { value: string }) {
-  keyword.value = item.value
-  submit()
-}
-
 function useCorrection() {
   if (!corrected.value) return
   keyword.value = corrected.value.corrected
@@ -127,21 +109,6 @@ onMounted(() => {
 <template>
   <div class="search-page">
     <PageHero tag="全站搜索 · SEARCH" title="搜索课程与院校" subtitle="支持中文分词、拼音联想、错字纠错与语义搜索" center>
-      <div class="search-box">
-        <el-autocomplete
-          v-model="keyword"
-          :fetch-suggestions="fetchSuggestions"
-          :debounce="250"
-          :trigger-on-focus="false"
-          placeholder="试试：考研英语、数学一、北京大学"
-          clearable
-          value-key="value"
-          class="search-input"
-          @select="handleSelect"
-          @keyup.enter="submit"
-        />
-        <el-button class="search-btn" size="large" @click="submit">搜索</el-button>
-      </div>
       <div class="search-tabs">
         <button
           v-for="tab in tabs"
@@ -161,9 +128,9 @@ onMounted(() => {
     <div class="page-shell">
       <div class="search-panel">
         <div class="search-meta">
-          <span v-if="total > 0">找到 <strong>{{ total }}</strong> 条结果，耗时 {{ took }}ms</span>
-          <span v-else-if="keyword.trim() && !loading">没有找到相关结果</span>
-          <span v-else-if="!keyword.trim()">输入关键词，开始搜索课程与院校</span>
+          <span v-if="total > 0">“{{ keyword }}” 找到 <strong>{{ total }}</strong> 条结果，耗时 {{ took }}ms</span>
+          <span v-else-if="keyword.trim() && !loading">没有找到与“{{ keyword }}”相关的结果</span>
+          <span v-else-if="!keyword.trim()">请在顶部搜索框输入关键词，开始搜索课程与院校</span>
           <span v-if="degraded" class="degraded">搜索服务暂不可用，请稍后再试</span>
         </div>
 
@@ -235,44 +202,12 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.search-box {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 22px;
-  width: 100%;
-}
-
-.search-input {
-  width: min(560px, 66vw);
-}
-
-.search-input :deep(.el-input__wrapper) {
-  border-radius: 999px;
-  padding: 4px 18px;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
-}
-
-.search-btn {
-  --el-button-bg-color: #fff;
-  --el-button-border-color: #fff;
-  --el-button-text-color: var(--brand);
-  --el-button-hover-bg-color: #fff5f5;
-  --el-button-hover-border-color: #fff5f5;
-  --el-button-hover-text-color: var(--brand-hover);
-  --el-button-active-bg-color: #ffe9ea;
-  --el-button-active-border-color: #ffe9ea;
-  border-radius: 999px;
-  padding: 0 28px;
-  font-weight: 600;
-}
-
 .search-tabs {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 22px;
   flex-wrap: wrap;
 }
 

@@ -292,7 +292,7 @@ onMounted(() => {
             <el-option label="985" value="985" />
             <el-option label="211" value="211" />
             <el-option label="双一流" value="双一流" />
-            <el-option label="普通" value="普通" />
+            <el-option label="普通本科" value="普通本科" />
           </el-select>
         </el-form-item>
         <el-form-item label="类型">
