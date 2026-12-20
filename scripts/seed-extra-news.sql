@@ -6,22 +6,22 @@
 
 -- 考研资讯
 INSERT INTO article (category_id, title, summary, cover_url, content_html, author, status, published_at, view_count, owner_user_id)
-SELECT c.id, '2027 考研择校指南：从专业、城市到报录比',
+SELECT c.id, '2028 考研择校指南：从专业、城市到报录比',
            '先定专业方向，再看城市与院校层次，最后用报录比和分数线校准目标。',
            '/seed/article-1.svg',
            '<h2>一、先定专业，再选学校</h2><p>择校的第一步不是看排名，而是确认专业方向：本专业深造、跨专业还是考专硕。专业决定了考试科目，也决定了后续复习的时间投入。</p><h2>二、城市与就业</h2><p>读研城市往往与实习、就业机会强相关。如果目标是互联网、金融、传媒等行业，优先考虑产业资源集中的城市；如果目标是学术深造，则更应关注导师方向与学科评估结果。</p><h2>三、用数据校准目标</h2><ul><li>看近三年复试分数线走势，判断热度是否持续上升；</li><li>看报录比与招生人数，评估竞争强度；</li><li>看考试科目是否匹配自己的优势，例如数学基础弱可考虑不考数学的专业。</li></ul><p>建议准备 2-3 所梯度院校：冲刺、稳妥、保底各一所，等到正式报名前根据模考成绩最终确定。</p>',
            '智学考研教研组', 'PUBLISHED', UTC_TIMESTAMP(3), 328, NULL
     FROM article_category c WHERE c.name = '考研资讯'
-  AND NOT EXISTS (SELECT 1 FROM article WHERE title = '2027 考研择校指南：从专业、城市到报录比');
+  AND NOT EXISTS (SELECT 1 FROM article WHERE title = '2028 考研择校指南：从专业、城市到报录比');
 
 INSERT INTO article (category_id, title, summary, cover_url, content_html, author, status, published_at, view_count, owner_user_id)
-SELECT c.id, '2027 考研报名流程与关键时间节点',
+SELECT c.id, '2028 考研报名流程与关键时间节点',
            '预报名、正式报名、现场确认、打印准考证，每一步都别错过。',
            '/seed/article-1.svg',
            '<h2>报名流程</h2><ol><li><strong>预报名：</strong>通常在 9 月下旬，主要面向应届生，信息可在正式报名时修改。</li><li><strong>正式报名：</strong>10 月中下旬，所有考生均需完成，逾期不再补报。</li><li><strong>网上确认：</strong>11 月上旬，按要求上传身份证、学历证明和电子照片。</li><li><strong>打印准考证：</strong>初试前一周左右开放，建议多打印几份备用。</li></ol><h2>常见问题</h2><p>报考点选择以户籍或工作所在地为准；往届生异地报考需准备居住证或社保证明。报名信息提交后，招生单位、考试方式等关键字段不能修改，填写时务必核对。</p>',
            '智学考研教研组', 'PUBLISHED', UTC_TIMESTAMP(3), 256, NULL
     FROM article_category c WHERE c.name = '考研资讯'
-  AND NOT EXISTS (SELECT 1 FROM article WHERE title = '2027 考研报名流程与关键时间节点');
+  AND NOT EXISTS (SELECT 1 FROM article WHERE title = '2028 考研报名流程与关键时间节点');
 
 INSERT INTO article (category_id, title, summary, cover_url, content_html, author, status, published_at, view_count, owner_user_id)
 SELECT c.id, '2025 考研国家线解读：涨跌背后的信号',
@@ -116,8 +116,8 @@ WHERE NOT EXISTS (SELECT 1 FROM material WHERE title = '法硕联考主观题答
 
 /* ============ 首页 Banner ============ */
 INSERT INTO banner (title, image_url, link_url, sort, status, start_at, end_at)
-SELECT '2027 考研春季全程班', '/seed/banner-1.svg', '/courses', 30, 'ACTIVE', NULL, NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM banner WHERE title = '2027 考研春季全程班');
+SELECT '2028 考研春季全程班', '/seed/banner-1.svg', '/courses', 30, 'ACTIVE', NULL, NULL FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM banner WHERE title = '2028 考研春季全程班');
 
 INSERT INTO banner (title, image_url, link_url, sort, status, start_at, end_at)
 SELECT '专业课一对一辅导', '/seed/banner-2.svg', '/courses', 40, 'ACTIVE', NULL, NULL FROM DUAL

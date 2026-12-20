@@ -234,7 +234,7 @@ async function submitRegister() {
             <span>院校专业目录与历年复试线</span>
           </li>
         </ul>
-        <div class="visual-foot">2027 考研 · 现在开始</div>
+        <div class="visual-foot">2028 考研 · 现在开始</div>
       </aside>
 
       <section class="login-panel">
